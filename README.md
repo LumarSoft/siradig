@@ -76,12 +76,11 @@ After changing `src/server/schema.ts`, create the migration with `npm run db:gen
 
 ## Before opening to real people
 
-- [ ] Verify the sending domain in Resend. In production nobody can log in until then.
+- [ ] Give the app its own Resend account. Today it shares one, which is why `MAIL_DAILY_LIMIT` is low.
 - [ ] An accountant validates `src/lib/calc.ts`. Open points: education cap global or per child, the base of the 5% health-plan cap, and the interpolated contribution cap.
 - [ ] A lawyer reviews the consent text. Write the terms and the privacy policy, and register the database with the AAIP.
 - [ ] Follow `/cargar` in the real SiRADIG with one invoice of each kind. The texts come from the official manual (version 1.20, June 2026), and nobody has tried them there yet. Check that amounts paste well with cents (`950000.75`), that a half-finished record can be saved, and the receipt amount when only part of a health-plan invoice was paid out of pocket.
 - [ ] Test the reading with 100 to 200 real invoices. So far it was only tested with generated ones.
-- [ ] Check the deployed upload: the reader loads two `.wasm` files that the host has to include.
 - [ ] Backups, and how long the data is kept.
 
 ## Not built yet
