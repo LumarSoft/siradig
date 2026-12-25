@@ -40,3 +40,6 @@ next-env.d.ts
 # local database, keys
 .data/
 .env*
+
+# packaged server
+/release/

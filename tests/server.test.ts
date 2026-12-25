@@ -70,6 +70,10 @@ describe("login", () => {
   });
 });
 
+test("the database rejects values that do not fit, even on a permissive server", async () => {
+  await expect(db.insert(t.users).values({ email: `${"a".repeat(300)}@example.com` })).rejects.toThrow();
+});
+
 describe("documents", () => {
   const upload = async (userId: string, bytes?: Buffer) =>
     docs.createFromFile(db, userId, { bytes: bytes ?? (await invoicePdf(qrText())), name: "marzo.pdf", category: "rent" }, key);

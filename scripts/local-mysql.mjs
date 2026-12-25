@@ -38,7 +38,7 @@ export async function startLocalMysql(dataDir) {
   const child = spawn(
     server,
     ["--no-defaults", `--datadir=${dataDir}`, `--port=${port}`, "--bind-address=127.0.0.1", "--mysqlx=OFF",
-      `--socket=${runDir}/s`, `--pid-file=${runDir}/p`, "--skip-log-bin", "--innodb-flush-log-at-trx-commit=2"],
+      `--socket=${runDir}/s`, `--pid-file=${runDir}/p`, "--skip-log-bin", "--sql-mode=NO_ENGINE_SUBSTITUTION", "--innodb-flush-log-at-trx-commit=2"],
     { stdio: "ignore" },
   );
   const stop = () => new Promise((done) => (child.exitCode === null ? child.once("exit", done) && child.kill() : done()));

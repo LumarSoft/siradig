@@ -17,7 +17,7 @@ export default async function WelcomePage() {
         <li><b>Hay datos sensibles.</b> Algunas facturas dicen cosas de tu salud o de tu familia. Las guardamos cifradas.</li>
         <li><b>Dónde quedan.</b> En servidores que pueden estar fuera de Argentina.</li>
         <li><b>Cómo las leemos.</b> Por el código QR de la factura, sin inteligencia artificial. Si eso cambia, te volvemos a preguntar.</li>
-        <li><b>Borrás todo cuando quieras.</b> Desde tu cuenta, en el momento.</li>
+        <li><b>Borrás todo cuando quieras.</b> Desde tu cuenta, en el momento. Las copias de seguridad se borran solas a los 30 días.</li>
       </ul>
       <form action={acceptDataUse} className="stack">
         <label className="check">

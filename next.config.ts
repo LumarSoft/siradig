@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/documentos": ["./node_modules/zxing-wasm/dist/reader/*.wasm", "./node_modules/@hyzyla/pdfium/dist/*.wasm"],
   },
+  // A self-contained server in .next/standalone, for hosting outside Vercel.
+  output: "standalone",
   poweredByHeader: false,
   async headers() {
     return [

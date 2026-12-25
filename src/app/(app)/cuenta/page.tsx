@@ -20,7 +20,7 @@ export default async function AccountPage() {
       </section>
       <section className="card stack">
         <h2>Borrar todo</h2>
-        <p className="muted">Se borran tu cuenta, tus respuestas y todas tus facturas. Pasa en el momento y no se puede deshacer.</p>
+        <p className="muted">Se borran tu cuenta, tus respuestas y todas tus facturas. Pasa en el momento y no se puede deshacer. Las copias de seguridad se borran solas a los 30 días.</p>
         <form action={removeAccount} className="stack">
           <label className="check">
             <input type="checkbox" name="confirm" required />
