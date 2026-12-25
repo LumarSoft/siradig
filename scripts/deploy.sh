@@ -11,7 +11,10 @@ HOST="${DEPLOY_HOST:?set DEPLOY_HOST to the ssh name of the server}"
 DIR="${DEPLOY_DIR:-/srv/siradig}"
 
 [ -z "$(git status --porcelain)" ] || { echo "There are uncommitted changes"; exit 1; }
-npm run -s typecheck && npm run -s lint && npm test --silent
+# One per line: `set -e` does not stop on a failure in the middle of an && list.
+npm run -s typecheck
+npm run -s lint
+npm test --silent
 bash scripts/package.sh
 
 rsync -rtl --delete -e "ssh -o BatchMode=yes" release/app/ "$HOST:$DIR/app.next/"

@@ -61,6 +61,12 @@ npm run db:migrate
 
 The app is private while `ALLOWED_EMAILS` lists only the team: anyone else gets the same screen, but no email.
 
+To publish on a Linux server with pm2 and nginx, `npm run deploy` checks the code, builds a self-contained package, applies the migrations, and goes back to the previous version if the new one does not answer:
+
+```bash
+DEPLOY_HOST=<ssh name of the server> npm run deploy
+```
+
 After changing `src/server/schema.ts`, create the migration with `npm run db:generate`.
 
 ## Before opening to real people
