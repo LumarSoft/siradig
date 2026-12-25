@@ -9,7 +9,7 @@ import { DATA_CONSENT_VERSION } from "@/lib/consent";
 import { parseAmount } from "@/lib/format";
 import { defaultPeriodMonth } from "@/lib/review";
 import { isValidTaxId, onlyDigits } from "@/lib/tax-id";
-import { canLogIn } from "@/server/access";
+import { canLogIn, hasMailLeft } from "@/server/access";
 import { createLoginToken, deleteAccount, normalizeEmail, redeemLoginToken } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { createByHand, deleteDocument, saveDocument } from "@/server/documents";
@@ -38,6 +38,10 @@ export async function requestLogin(_: LoginState, form: FormData): Promise<Login
     if (!token) return { error: "Pediste varios enlaces seguidos. Esperá 15 minutos y probá de nuevo." };
     // Same answer as a real send, so nobody can find out who is on the list.
     if (!canLogIn(email)) return { sent: email };
+    if (!(await hasMailLeft(getDb()))) {
+      console.error("Daily email limit reached");
+      return { error: "Hoy ya mandamos el máximo de mails. Probá de nuevo mañana." };
+    }
     const link = `${appUrl()}/entrar/${token}`;
     await sendLoginLink(email, link);
     return isProduction ? { sent: email } : { sent: email, devLink: link };

@@ -50,6 +50,7 @@ No `.env` file is kept in the repository. These variables live in the hosting se
 | `DATABASE_CA` | Only if the database server uses its own certificate authority: that certificate, in PEM. Remote connections are always encrypted and verified |
 | `FILE_ENCRYPTION_KEY` | 32 bytes in base64 (`openssl rand -base64 32`). Losing it makes every stored file unreadable |
 | `RESEND_API_KEY`, `MAIL_FROM` | Sends the login links, from an address of a domain verified in Resend |
+| `MAIL_DAILY_LIMIT` | Emails per day for the whole app, 30 by default. The provider account may be shared |
 | `ALLOWED_EMAILS` | Who can log in: `ana@example.com,@example.com`. Empty means nobody, `*` means everyone |
 | `LANDING_ORIGIN` | Address of the landing, the only other site allowed to post to the waitlist |
 

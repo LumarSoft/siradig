@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, inject, test } from "vitest";
+import { hasMailLeft } from "@/server/access";
 import * as auth from "@/server/auth";
 import { sha256 } from "@/server/crypto";
 import { connect, type Db } from "@/server/db";
@@ -59,6 +60,10 @@ describe("login", () => {
     for (let i = 0; i < 5; i++) expect(await auth.createLoginToken(db, "ana@example.com", `1.1.1.${i}`)).not.toBeNull();
     expect(await auth.createLoginToken(db, "ana@example.com", "9.9.9.9")).toBeNull();
     expect(await auth.createLoginToken(db, "otra@example.com", "9.9.9.9")).not.toBeNull();
+  });
+  test("the whole app stops sending at the daily limit", async () => {
+    for (let i = 0; i < 3; i++) expect(await hasMailLeft(db, 3)).toBe(true);
+    expect(await hasMailLeft(db, 3)).toBe(false);
   });
   test("logout and expiry close the session", async () => {
     const { session } = await signIn("ana@example.com");
