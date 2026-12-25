@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { isCategory } from "@/lib/categories";
+import { isCategory, isKindOf } from "@/lib/categories";
 import { DATA_CONSENT_VERSION } from "@/lib/consent";
 import { parseAmount } from "@/lib/format";
 import { defaultPeriodMonth } from "@/lib/review";
@@ -12,7 +12,7 @@ import { isValidTaxId, onlyDigits } from "@/lib/tax-id";
 import { canLogIn, hasMailLeft } from "@/server/access";
 import { createLoginToken, deleteAccount, normalizeEmail, redeemLoginToken } from "@/server/auth";
 import { getDb } from "@/server/db";
-import { createByHand, deleteDocument, saveDocument } from "@/server/documents";
+import { createByHand, deleteDocument, markLoaded, MAX_DOCUMENTS, saveDocument } from "@/server/documents";
 import { appUrl, isProduction } from "@/server/env";
 import { sendLoginLink } from "@/server/mail";
 import { profiles, users } from "@/server/schema";
@@ -145,6 +145,7 @@ export async function reviewDocument(_: FormState, form: FormData): Promise<Form
   });
   if (!isCategory(category) || !fields.success) return { error: "Hay un dato que no se entiende. Revisá la fecha y los números." };
 
+  const kind = text(form, "kind");
   const issuerCuit = onlyDigits(text(form, "issuerCuit"));
   if (issuerCuit && !isValidTaxId(issuerCuit)) return { error: "El CUIT o CUIL no es válido. Son 11 números: revisá si falta o sobra alguno." };
   const amountInput = text(form, "amount");
@@ -153,6 +154,7 @@ export async function reviewDocument(_: FormState, form: FormData): Promise<Form
 
   const saved = await saveDocument(getDb(), user.id, text(form, "id"), {
     category,
+    kind: isKindOf(category, kind) ? kind : null,
     ...fields.data,
     periodMonth: fields.data.periodMonth ?? defaultPeriodMonth(fields.data.issueDate),
     issuerCuit: issuerCuit || null,
@@ -168,6 +170,18 @@ export async function removeDocument(form: FormData) {
   await deleteDocument(getDb(), user.id, text(form, "id"));
   revalidatePath("/facturas");
   redirect("/facturas");
+}
+
+/* ── Loading into SiRADIG ── */
+
+const loadedInput = z.object({ ids: z.array(z.uuid()).min(1).max(MAX_DOCUMENTS), loaded: z.boolean() });
+
+export async function setLoaded(ids: string[], loaded: boolean) {
+  const user = await requireConsent();
+  const input = loadedInput.safeParse({ ids, loaded });
+  if (!input.success) return;
+  await markLoaded(getDb(), user.id, input.data.ids, input.data.loaded);
+  revalidatePath("/cargar", "layout");
 }
 
 /* ── Account ── */

@@ -23,7 +23,9 @@ async function shrink(file: File): Promise<File> {
   }
 }
 
-export function Uploader({ category, name }: { category: string; name: string }) {
+type Props = { category: string; kind?: string; label: string; describedBy: string };
+
+export function Uploader({ category, kind, label, describedBy }: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export function Uploader({ category, name }: { category: string; name: string })
       try {
         const body = new FormData();
         body.set("category", category);
+        if (kind) body.set("kind", kind);
         body.set("file", await shrink(original));
         const response = await fetch("/api/documentos", { method: "POST", body });
         const data = await response.json();
@@ -65,9 +68,9 @@ export function Uploader({ category, name }: { category: string; name: string })
           accept="application/pdf,image/jpeg,image/png,image/webp"
           disabled={progress !== null}
           onChange={(e) => upload([...(e.target.files ?? [])])}
-          aria-label={`Subir facturas de ${name}`}
+          aria-label={`${label}, ${describedBy}`}
         />
-        {progress ?? "Subir facturas"}
+        {progress ?? label}
       </label>
       <div role="status" className="report">
         {report && report.read > 0 && <p className="ok">{report.read === 1 ? "Leímos 1 factura." : `Leímos ${report.read} facturas.`}</p>}

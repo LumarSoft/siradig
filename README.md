@@ -31,12 +31,16 @@ npm test
 | Reading: the QR that ARCA requires on electronic invoices. No AI | `src/server/read-file.ts`, `src/lib/receipt.ts` |
 | Status of each invoice: ready, review or excluded | `src/lib/review.ts` |
 | Estimate and missing months | `src/lib/calc.ts`, `src/lib/summary.ts` |
+| Loading into SiRADIG: each value in the order the form asks for it, with a copy button, and what is already loaded | `src/lib/guide.ts`, `/cargar` |
+| Totals to compare before sending the form | `/cargar/control` |
+| Backup: a zip with the invoices and a summary | `src/server/backup.ts`, `/api/respaldo` |
 | Waitlist for the landing | `/api/lista-de-espera` |
 
 Rules to keep:
 
 - Every query on user data filters by the owner's id. Pages, actions and routes check the session on their own.
-- The app never asks for the clave fiscal and never talks to ARCA.
+- The app never asks for the clave fiscal and never talks to ARCA. The person types everything and sends the form.
+- What only the person can declare (contract, owning property, which child) is never filled in for them.
 - File contents, names and tax ids do not go to the logs.
 
 ## Deploy
@@ -75,10 +79,11 @@ After changing `src/server/schema.ts`, create the migration with `npm run db:gen
 - [ ] Verify the sending domain in Resend. In production nobody can log in until then.
 - [ ] An accountant validates `src/lib/calc.ts`. Open points: education cap global or per child, the base of the 5% health-plan cap, and the interpolated contribution cap.
 - [ ] A lawyer reviews the consent text. Write the terms and the privacy policy, and register the database with the AAIP.
+- [ ] Follow `/cargar` in the real SiRADIG with one invoice of each kind. The texts come from the official manual (version 1.20, June 2026), and nobody has tried them there yet. Check that amounts paste well with cents (`950000.75`), that a half-finished record can be saved, and the receipt amount when only part of a health-plan invoice was paid out of pocket.
 - [ ] Test the reading with 100 to 200 real invoices. So far it was only tested with generated ones.
 - [ ] Check the deployed upload: the reader loads two `.wasm` files that the host has to include.
 - [ ] Backups, and how long the data is kept.
 
 ## Not built yet
 
-Payment, the step-by-step loading into SiRADIG, the browser extension, and reading documents that have no QR.
+Payment, the browser extension, and reading documents that have no QR.

@@ -1,4 +1,4 @@
-import { isCategory } from "@/lib/categories";
+import { isCategory, isKindOf } from "@/lib/categories";
 import { getDb } from "@/server/db";
 import { createFromFile, MAX_FILE_BYTES, type UploadError } from "@/server/documents";
 import { fileKey } from "@/server/env";
@@ -30,10 +30,11 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   const category = form?.get("category");
+  const kind = form?.get("kind");
   if (!(file instanceof File) || !isCategory(category)) return fail(400, "No llegó ningún archivo.");
 
   const bytes = Buffer.from(await file.arrayBuffer());
-  const result = await createFromFile(db, user.id, { bytes, name: file.name, category }, fileKey());
+  const result = await createFromFile(db, user.id, { bytes, name: file.name, category, kind: isKindOf(category, kind) ? kind : null }, fileKey());
   if ("error" in result) return fail(422, MESSAGES[result.error]);
   return Response.json(result, { status: 201 });
 }

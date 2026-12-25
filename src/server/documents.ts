@@ -1,10 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, count, eq } from "drizzle-orm";
-import type { Category } from "@/lib/categories";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
+import type { Category, Kind } from "@/lib/categories";
+import type { Loaded } from "@/lib/guide";
 import { formatReceiptNumber } from "@/lib/receipt";
 import { assess, defaultPeriodMonth, type Assessment } from "@/lib/review";
-import { decrypt, encrypt } from "./crypto";
+import { decrypt, encrypt, sha256 } from "./crypto";
 import type { Db } from "./db";
 import { detectFileType, readReceipt } from "./read-file";
 import { documentFiles, documents, profiles, type DocumentRow } from "./schema";
@@ -13,14 +14,15 @@ import { documentFiles, documents, profiles, type DocumentRow } from "./schema";
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 export const MAX_DOCUMENTS = 200;
 
-export type DocumentView = Omit<DocumentRow, "userId" | "receiverDocType" | "receiverDoc" | "confirmedAt"> & Assessment;
+export type DocumentView = Omit<DocumentRow, "userId" | "receiverDocType" | "receiverDoc" | "confirmedAt" | "loadedAs"> &
+  Assessment & { loaded: Loaded };
 
 export type UploadError = "too-big" | "bad-type" | "too-many";
 
 /** Fields the person can type or correct. */
 export type DocumentInput = Pick<
   DocumentRow,
-  "category" | "issuerCuit" | "receiptType" | "pointOfSale" | "receiptNumber" | "issueDate" | "periodMonth" | "amount"
+  "category" | "kind" | "issuerCuit" | "receiptType" | "pointOfSale" | "receiptNumber" | "issueDate" | "periodMonth" | "amount"
 >;
 
 /** What the QR says. The category and the month are always the person's call. */
@@ -30,6 +32,12 @@ const receiptKey = (d: DocumentRow) =>
   d.issuerCuit && d.receiptType && d.pointOfSale && d.receiptNumber
     ? `${d.issuerCuit}/${d.receiptType}/${formatReceiptNumber(d.pointOfSale, d.receiptNumber)}`
     : null;
+
+/** Everything that ends up written in SiRADIG. */
+const fingerprint = (d: DocumentRow) =>
+  sha256([d.category, d.kind, d.issuerCuit, d.receiptType, d.pointOfSale, d.receiptNumber, d.issueDate, d.periodMonth, d.amount].join("|"));
+
+const loadedState = (d: DocumentRow): Loaded => (!d.loadedAs ? "no" : d.loadedAs === fingerprint(d) ? "yes" : "changed");
 
 // Every function takes the owner's id and filters by it: that is the access check.
 const owned = (userId: string, id: string) => and(eq(documents.userId, userId), eq(documents.id, id));
@@ -45,10 +53,11 @@ export async function listDocuments(db: Db, userId: string): Promise<DocumentVie
     const key = receiptKey(row);
     const isDuplicate = key !== null && seen.has(key);
     if (key) seen.add(key);
-    const { userId: _, receiverDoc, receiverDocType, confirmedAt, ...visible } = row;
-    void _; // internal ids and the receiver's document stay on the server
+    const { userId: _, loadedAs: __, receiverDoc, receiverDocType, confirmedAt, ...visible } = row;
+    void [_, __]; // internal data and the receiver's document stay on the server
     return {
       ...visible,
+      loaded: loadedState(row),
       ...assess({ ...visible, receiverDoc, receiverDocType, confirmed: confirmedAt !== null }, { cuil: profile?.cuil ?? null, isDuplicate }),
     };
   });
@@ -67,7 +76,7 @@ async function hasRoom(db: Db, userId: string) {
 export async function createFromFile(
   db: Db,
   userId: string,
-  file: { bytes: Buffer; name: string; category: Category },
+  file: { bytes: Buffer; name: string; category: Category; kind?: Kind | null },
   key: Buffer,
 ): Promise<{ id: string; read: boolean } | { error: UploadError }> {
   if (file.bytes.length > MAX_FILE_BYTES) return { error: "too-big" };
@@ -82,6 +91,7 @@ export async function createFromFile(
       id,
       userId,
       category: file.category,
+      kind: file.kind ?? null,
       source: receipt ? "qr" : "manual",
       ...receipt,
       periodMonth: defaultPeriodMonth(receipt?.issueDate ?? null),
@@ -113,6 +123,13 @@ export async function saveDocument(db: Db, userId: string, id: string, input: Do
     .set({ ...input, source: before.source === "qr" && corrected ? "qr-edited" : before.source, confirmedAt: new Date() })
     .where(owned(userId, id));
   return getDocument(db, userId, id);
+}
+
+/** Records that the person copied these to SiRADIG, or that they did not after all. */
+export async function markLoaded(db: Db, userId: string, ids: string[], loaded: boolean) {
+  const mine = and(eq(documents.userId, userId), inArray(documents.id, ids.filter(isUuid)));
+  for (const row of await db.select().from(documents).where(mine))
+    await db.update(documents).set({ loadedAs: loaded ? fingerprint(row) : null }).where(owned(userId, row.id));
 }
 
 export async function deleteDocument(db: Db, userId: string, id: string) {

@@ -1,5 +1,4 @@
-import type { Category } from "./categories";
-import { MONTHS } from "./categories";
+import { isKindOf, kindsOf, MONTHS, type Category, type Kind } from "./categories";
 import { isCreditNote } from "./receipt";
 import { isValidTaxId } from "./tax-id";
 
@@ -12,6 +11,7 @@ export type Status = "ready" | "review" | "excluded";
 
 export type Reviewable = {
   category: Category;
+  kind: Kind | null;
   issuerCuit: string | null;
   receiptType: number | null;
   issueDate: string | null;
@@ -57,6 +57,8 @@ export function assess(doc: Reviewable, context: { cuil: string | null; isDuplic
   if (!doc.issueDate) missing.push("la fecha");
   if (!doc.amount) missing.push("el monto");
   if (!doc.periodMonth) missing.push("el mes al que corresponde");
+  if (kindsOf(doc.category).length && !isKindOf(doc.category, doc.kind))
+    missing.push(doc.category === "domestic" ? "si es sueldo o aportes" : "si es cuota o útiles");
   if (missing.length) return { status: "review", issues: [`Falta ${listOf(missing)}.`], canConfirm: false };
 
   const issues: string[] = [];

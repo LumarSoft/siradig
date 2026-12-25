@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
+import { strFromU8, unzipSync } from "fflate";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, inject, test } from "vitest";
 import { hasMailLeft } from "@/server/access";
 import * as auth from "@/server/auth";
+import { createBackup } from "@/server/backup";
 import { sha256 } from "@/server/crypto";
 import { connect, type Db } from "@/server/db";
 import * as docs from "@/server/documents";
@@ -120,6 +122,44 @@ describe("documents", () => {
     const [doc] = await docs.listDocuments(db, user.id);
     expect((await docs.saveDocument(db, user.id, doc.id, { ...doc, periodMonth: 4 }))!.source).toBe("qr");
     expect((await docs.saveDocument(db, user.id, doc.id, { ...doc, amount: 850000 }))!.source).toBe("qr-edited");
+  });
+  test("marking as loaded lasts until the data changes", async () => {
+    const ana = (await signIn("ana@example.com")).user;
+    const beto = (await signIn("beto@example.com")).user;
+    await upload(ana.id);
+    const loaded = async () => (await docs.listDocuments(db, ana.id))[0].loaded;
+    const [doc] = await docs.listDocuments(db, ana.id);
+    expect(doc).not.toHaveProperty("loadedAs");
+    expect(doc.loaded).toBe("no");
+    await docs.markLoaded(db, beto.id, [doc.id], true);
+    expect(await loaded()).toBe("no");
+    await docs.markLoaded(db, ana.id, [doc.id], true);
+    expect(await loaded()).toBe("yes");
+    await docs.saveDocument(db, ana.id, doc.id, { ...doc, amount: 850000 });
+    expect(await loaded()).toBe("changed");
+    await docs.saveDocument(db, ana.id, doc.id, doc);
+    expect(await loaded()).toBe("yes");
+    await docs.markLoaded(db, ana.id, [doc.id], false);
+    expect(await loaded()).toBe("no");
+  });
+  test("the backup has the summary and the original files, only of its owner", async () => {
+    const ana = (await signIn("ana@example.com")).user;
+    const beto = (await signIn("beto@example.com")).user;
+    const pdf = await invoicePdf(qrText());
+    await upload(ana.id, pdf);
+    await upload(ana.id, await invoicePdf(qrText({ nroCmp: 1285, fecha: "2026-04-05", importe: 912345.6 })));
+    await upload(ana.id, pdf); // a duplicate does not count, so it stays out
+    await upload(beto.id, await invoicePdf(qrText({ nroCmp: 99 })));
+    const zip = unzipSync(new Uint8Array(await new Response(await createBackup(db, ana.id, key)).arrayBuffer()));
+    expect(Object.keys(zip)).toEqual([
+      "resumen.csv",
+      "alquiler/03-marzo-20123456786-00003-00001284.pdf",
+      "alquiler/04-abril-20123456786-00003-00001285.pdf",
+    ]);
+    expect(Buffer.from(zip["alquiler/03-marzo-20123456786-00003-00001284.pdf"]).equals(pdf)).toBe(true);
+    const lines = strFromU8(zip["resumen.csv"]).trim().split("\r\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[2]).toBe("Alquiler;;abril;20-12345678-6;Factura C;00003-00001285;05/04/2026;912345,60;No;alquiler/04-abril-20123456786-00003-00001285.pdf");
   });
   test("rejects other files and big ones", async () => {
     const { user } = await signIn("ana@example.com");

@@ -13,7 +13,7 @@ export default async function WelcomePage() {
       <h1>Primero, tus datos. <span className="soft">Sin letra chica.</span></h1>
       {/* Changing this text means changing DATA_CONSENT_VERSION. */}
       <ul className="card points">
-        <li><b>Para qué los usamos.</b> Para leer tus facturas y hacer tu cuenta. Para nada más.</li>
+        <li><b>Para qué los usamos.</b> Para leer tus facturas, hacer tu cuenta y mostrarte qué cargar en SiRADIG. Para nada más.</li>
         <li><b>Hay datos sensibles.</b> Algunas facturas dicen cosas de tu salud o de tu familia. Las guardamos cifradas.</li>
         <li><b>Dónde quedan.</b> En servidores que pueden estar fuera de Argentina.</li>
         <li><b>Cómo las leemos.</b> Por el código QR de la factura, sin inteligencia artificial. Si eso cambia, te volvemos a preguntar.</li>

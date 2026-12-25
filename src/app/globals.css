@@ -20,7 +20,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
-h1, h2, p, ul, ol, figure, fieldset, table { margin: 0; padding: 0; }
+h1, h2, h3, h4, p, ul, ol, figure, fieldset, table { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 fieldset { border: 0; min-width: 0; }
 legend { padding: 0; }
@@ -62,6 +62,10 @@ h2 { font-size: 22px; letter-spacing: -.02em; }
 .nav-links a { display: flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 10px; font-size: 15px; color: var(--text-2); }
 .nav-links a:hover { background: var(--panel); }
 .nav-links a[aria-current] { color: var(--text); font-weight: 600; }
+/* On phones the four links need the room: the symbol stays, the name is only read aloud. */
+@media (max-width: 439px) {
+  .nav-inner:has(.nav-links) .brand { font-size: 0; min-width: 44px; min-height: 44px; }
+}
 .back { justify-self: start; text-decoration: none; color: var(--text-2); padding: 6px 0; }
 .back:hover { color: var(--text); }
 
@@ -149,6 +153,41 @@ select.input { appearance: none; padding-right: 38px; background: #fff url("data
 .steps li b { font-family: var(--mono); font-weight: 500; font-size: 13.5px; white-space: nowrap; }
 .steps .total { border-top-style: solid; font-weight: 600; }
 
+/* Loading into SiRADIG */
+h3, h4 { font-weight: 500; line-height: 1.25; }
+.numbered { display: grid; gap: 12px; counter-reset: n; }
+.numbered li { position: relative; padding-left: 34px; counter-increment: n; }
+.numbered li::before { content: counter(n); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: var(--panel); font: 500 12.5px/22px var(--mono); text-align: center; }
+.where { padding: 18px; font-size: 15px; color: #2d3360; }
+.where ol { margin-top: 10px; display: grid; gap: 6px; }
+.where li { justify-self: start; background: #fff; border-radius: 10px; padding: 7px 12px; color: var(--text); font-weight: 500; line-height: 1.3; }
+.where li + li::before { content: "↳ "; color: var(--ink); }
+.part + .part { border-top: 1px solid var(--line); padding-top: 24px; }
+.part h3 { display: flex; align-items: center; gap: 10px; font-size: 18px; letter-spacing: -.01em; }
+.part h3 span { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--text); color: #fff; font: 500 13px/26px var(--mono); text-align: center; }
+.block { display: grid; gap: 4px; }
+.block h4 { font-size: 15px; }
+.fields li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.fields li > div { min-width: 0; }
+.fields small { display: block; font-size: 13.5px; line-height: 1.35; color: var(--text-2); }
+.fields b { font-weight: 500; font-size: 17px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.fields i { font-style: normal; color: var(--text-2); }
+.fields em { margin-left: 8px; font-style: normal; font-size: 13.5px; color: var(--text-2); }
+.fields-pick .value { font-weight: 500; }
+.fields-pick i { font-weight: 400; }
+.fields-own { font-size: 15px; line-height: 1.4; }
+.yours { flex: none; font-size: 13px; color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 3px 9px; }
+.copy { flex: none; min-width: 92px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: #fff; font-size: 15px; font-weight: 500; cursor: pointer; }
+.copy:hover { border-color: var(--text); }
+.copy[data-state="copied"] { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+.copy[data-state="failed"] { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
+.steplist > li { border-top: 1px solid var(--line); }
+.steplist > li:last-child { border-bottom: 1px solid var(--line); }
+.step-head { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 0; border: 0; background: none; text-align: left; cursor: pointer; scroll-margin-top: 76px; }
+.step-head:hover b { text-decoration: underline; }
+.step-body { display: grid; gap: 18px; padding: 4px 0 22px; }
+.step-done { display: grid; gap: 10px; }
+
 @media (min-width: 640px) {
   .page { padding-block: 48px 96px; }
   .card { padding: 26px; }
@@ -157,4 +196,5 @@ select.input { appearance: none; padding-right: 38px; background: #fff url("data
   .result-strip { grid-template-columns: 1fr auto; align-items: center; padding: 24px 28px; }
   .panel.result { padding: 20px; }
   .nav-links a { padding: 0 14px; }
+  .step-done { grid-template-columns: 1fr auto; align-items: center; }
 }

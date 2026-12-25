@@ -4,7 +4,7 @@ import { summarize } from "@/lib/summary";
 import { HEALTH_ISSUER, OWN_CUIL, RENT_ISSUER } from "./helpers";
 
 const base: Reviewable = {
-  category: "rent", issuerCuit: RENT_ISSUER, receiptType: 11, issueDate: "2026-03-05", periodMonth: 3, amount: 900000,
+  category: "rent", kind: null, issuerCuit: RENT_ISSUER, receiptType: 11, issueDate: "2026-03-05", periodMonth: 3, amount: 900000,
   currency: "PES", receiverDocType: 86, receiverDoc: OWN_CUIL, confirmed: false,
 };
 const check = (changes: Partial<Reviewable>, context = {}) =>
@@ -33,6 +33,13 @@ describe("status of a document", () => {
   test("missing data cannot be confirmed away", () => {
     const result = check({ issuerCuit: null, amount: null, confirmed: true });
     expect(result).toEqual({ status: "review", issues: ["Falta el CUIT y el monto."], canConfirm: false });
+  });
+  test.each([
+    ["education", "salary", "Falta si es cuota o útiles."],
+    ["domestic", null, "Falta si es sueldo o aportes."],
+  ] as const)("%s needs its own kind of expense", (category, kind, issue) => {
+    expect(check({ category, kind, confirmed: true })).toEqual({ status: "review", issues: [issue], canConfirm: false });
+    expect(check({ category, kind: category === "education" ? "tools" : "salary" }).status).toBe("ready");
   });
   test("a DNI matches the CUIL that contains it", () => {
     expect(check({ receiverDocType: 96, receiverDoc: "30000000" }).status).toBe("ready");

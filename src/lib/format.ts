@@ -7,6 +7,9 @@ export const money = (value: number) => `$${integer.format(Math.round(value))}`;
 export const amountText = (value: number | null) =>
   value === null ? "" : Number.isInteger(value) ? integer.format(value) : cents.format(value);
 
+/** For comparing with SiRADIG, where rounding would look like a mistake. */
+export const exactMoney = (value: number) => `$${amountText(Math.round(value * 100) / 100)}`;
+
 /** Reads "900.000", "900.000,50" and "900000.5". Returns null when it is not a number. */
 export function parseAmount(text: string): number | null {
   const clean = text.replace(/[$\s]/g, "");

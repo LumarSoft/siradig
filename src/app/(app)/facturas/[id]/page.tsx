@@ -42,6 +42,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
         values={{
           id: doc.id,
           category: doc.category,
+          kind: doc.kind,
           issuerCuit: formatTaxId(doc.issuerCuit ?? ""),
           receiptType: doc.receiptType,
           pointOfSale: doc.pointOfSale,
@@ -51,6 +52,9 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           amount: amountText(doc.amount),
         }}
       />
+      {doc.loaded !== "no" && (
+        <p className="notice">Ya la cargaste en SiRADIG. Si la cambiás o la borrás acá, hacé lo mismo allá.</p>
+      )}
       <form action={removeDocument}>
         <input type="hidden" name="id" value={doc.id} />
         <SubmitButton className="link link-danger">Borrar esta factura</SubmitButton>

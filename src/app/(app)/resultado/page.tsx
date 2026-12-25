@@ -86,8 +86,9 @@ export default async function ResultPage() {
       )}
 
       <section className="card stack">
-        <h2>Lo que sigue</h2>
-        <p className="muted">El paso para llevar estos datos a SiRADIG todavía está en construcción.</p>
+        <h2>Ahora falta cargarlo</h2>
+        <p className="muted">Tu empleador solo cuenta lo que figura en SiRADIG. Te mostramos qué va en cada casillero, y lo presentás vos.</p>
+        <div className="actions"><Link className="btn btn-dark" href="/cargar">Cargarlo en SiRADIG</Link></div>
       </section>
     </div>
   );

@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { reviewDocument } from "@/app/actions";
-import { CATEGORIES, CATEGORY_INFO, MONTHS, type Category } from "@/lib/categories";
+import { CATEGORIES, CATEGORY_INFO, isKindOf, KIND_INFO, kindsOf, MONTHS, type Category, type Kind } from "@/lib/categories";
 import { RECEIPT_TYPES } from "@/lib/receipt";
 import { MoneyInput } from "./money-input";
 import { SubmitButton } from "./submit-button";
@@ -10,6 +11,7 @@ import { useFormAction } from "./use-form-action";
 export type DocumentValues = {
   id: string;
   category: Category;
+  kind: Kind | null;
   issuerCuit: string;
   receiptType: number | null;
   pointOfSale: number | null;
@@ -21,7 +23,11 @@ export type DocumentValues = {
 
 export function DocumentForm({ values, source }: { values: DocumentValues; source: "qr" | "qr-edited" | "manual" }) {
   const { state, pending, formProps } = useFormAction(reviewDocument, {});
-  const isDomestic = values.category === "domestic";
+  const [category, setCategory] = useState(values.category);
+  const [kind, setKind] = useState(values.kind);
+  const kinds = kindsOf(category);
+  const isDomestic = category === "domestic";
+  const amountHelp = category === "health" ? "Solo lo que pagaste de tu bolsillo, sin lo que cubren tus aportes." : isKindOf(category, kind) && KIND_INFO[kind].amountHelp;
   const known = values.receiptType === null || values.receiptType in RECEIPT_TYPES;
   return (
     <form {...formProps} className="card stack stack-lg">
@@ -31,12 +37,22 @@ export function DocumentForm({ values, source }: { values: DocumentValues; sourc
 
       <div className="field">
         <label className="label" htmlFor="category">Rubro</label>
-        <select className="input" id="category" name="category" defaultValue={values.category}>
+        <select className="input" id="category" name="category" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
           {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_INFO[c].name}</option>)}
         </select>
       </div>
+      {kinds.length > 0 && (
+        <fieldset className="field">
+          <legend className="label">¿Qué es?</legend>
+          <div className="choice">
+            {kinds.map((k) => (
+              <label key={k}><input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} /><span>{KIND_INFO[k].name}</span></label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <div className="field">
-        <label className="label" htmlFor="issuerCuit">{CATEGORY_INFO[values.category].issuerLabel}</label>
+        <label className="label" htmlFor="issuerCuit">{CATEGORY_INFO[category].issuerLabel}</label>
         <input className="input mono" id="issuerCuit" name="issuerCuit" inputMode="numeric" autoComplete="off" defaultValue={values.issuerCuit} />
       </div>
       <div className="field-row">
@@ -54,7 +70,7 @@ export function DocumentForm({ values, source }: { values: DocumentValues; sourc
       </div>
       <div className="field">
         <label className="label" htmlFor="amount">Monto, en pesos</label>
-        {values.category === "health" && <p className="help">Solo lo que pagaste de tu bolsillo, sin lo que cubren tus aportes.</p>}
+        {amountHelp && <p className="help">{amountHelp}</p>}
         <MoneyInput id="amount" name="amount" defaultValue={values.amount} />
       </div>
 

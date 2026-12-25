@@ -77,8 +77,9 @@ export function parseReceiptQr(text: string): Receipt | null {
 /** Usual receipt types, with ARCA's own codes. */
 export const RECEIPT_TYPES: Record<number, string> = {
   1: "Factura A", 2: "Nota de débito A", 3: "Nota de crédito A", 4: "Recibo A",
-  6: "Factura B", 7: "Nota de débito B", 8: "Nota de crédito B", 9: "Recibo B",
-  11: "Factura C", 12: "Nota de débito C", 13: "Nota de crédito C", 15: "Recibo C",
+  6: "Factura B", 7: "Nota de débito B", 8: "Nota de crédito B", 9: "Recibo B", 10: "Nota de venta al contado B",
+  11: "Factura C", 12: "Nota de débito C", 13: "Nota de crédito C", 15: "Recibo C", 16: "Nota de venta al contado C",
+  40: "Otro comprobante B (RG 1415)", 41: "Otro comprobante C (RG 1415)", 82: "Tique-factura B",
   51: "Factura M", 53: "Nota de crédito M",
   201: "Factura de crédito A", 203: "Nota de crédito A (FCE)",
   206: "Factura de crédito B", 208: "Nota de crédito B (FCE)",

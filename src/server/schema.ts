@@ -91,6 +91,8 @@ export const documents = mysqlTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     category: mysqlEnum("category", ["rent", "health", "education", "domestic"]).notNull(),
+    /** Which half of education or domestic work it is. Null for the other two. */
+    kind: mysqlEnum("kind", ["services", "tools", "salary", "contribution"]),
     /** Where the data came from: the invoice QR, the QR and then corrected, or typed. */
     source: mysqlEnum("source", ["qr", "qr-edited", "manual"]).notNull(),
     issuerCuit: varchar("issuer_cuit", { length: 11 }),
@@ -108,6 +110,8 @@ export const documents = mysqlTable(
     fileType: varchar("file_type", { length: 32 }),
     /** Set when the user says the data is right. */
     confirmedAt: moment("confirmed_at"),
+    /** Fingerprint of the data the person copied to SiRADIG. If it no longer matches, the data changed since. */
+    loadedAs: hash("loaded_as"),
     createdAt: createdAt(),
   },
   (t) => [index("documents_user_idx").on(t.userId)],

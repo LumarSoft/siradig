@@ -3,7 +3,7 @@ import Link from "next/link";
 import { addByHand } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
 import { Uploader } from "@/components/uploader";
-import { CATEGORIES, CATEGORY_INFO, MONTHS, type Category } from "@/lib/categories";
+import { CATEGORIES, CATEGORY_INFO, KIND_INFO, kindsOf, MONTHS, type Category } from "@/lib/categories";
 import { dateText, money } from "@/lib/format";
 import { activeCategories, summarize } from "@/lib/summary";
 import { getDb } from "@/server/db";
@@ -16,12 +16,13 @@ const STATUS = { ready: "Listo", review: "Revisá", excluded: "No entra" } as co
 
 function DocumentRow({ doc }: { doc: DocumentView }) {
   const month = doc.periodMonth ? MONTHS[doc.periodMonth - 1] : null;
+  const detail = [doc.kind && KIND_INFO[doc.kind].name, doc.issueDate && dateText(doc.issueDate)].filter(Boolean).join(" · ");
   return (
     <li>
       <Link className="doc" href={`/facturas/${doc.id}`}>
         <span className="doc-main">
           <b>{month ?? doc.fileName ?? "Sin fecha"}</b>
-          <small>{doc.issues[0] ?? (doc.issueDate ? dateText(doc.issueDate) : "")}</small>
+          <small>{doc.issues[0] ?? detail}</small>
         </span>
         <span className="doc-amount">{doc.amount ? money(doc.amount) : "—"}</span>
         <span className={`status status-${doc.status}`}>{STATUS[doc.status]}</span>
@@ -76,7 +77,11 @@ export default async function DocumentsPage() {
             {docs.length > 0 && <ul className="docs">{docs.map((d) => <DocumentRow doc={d} key={d.id} />)}</ul>}
             {active.includes(category) && (
               <div className="actions">
-                <Uploader category={category} name={info.name} />
+                {kindsOf(category).length ? (
+                  kindsOf(category).map((k) => <Uploader key={k} category={category} kind={k} label={KIND_INFO[k].upload} describedBy={info.name} />)
+                ) : (
+                  <Uploader category={category} label="Subir facturas" describedBy={info.name} />
+                )}
                 <form action={addByHand}>
                   <input type="hidden" name="category" value={category} />
                   <SubmitButton className="link">Cargar a mano</SubmitButton>

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/facturas", label: "Facturas" },
   { href: "/resultado", label: "Resultado" },
+  { href: "/cargar", label: "Cargar" },
   { href: "/cuenta", label: "Cuenta" },
 ];
 
