@@ -41,17 +41,19 @@ Rules to keep:
 
 ## Deploy
 
-Set the variables in `.env.example`, then run the migrations:
+Set the variables in `.env.example`. On Vercel the build applies the pending migrations by itself; elsewhere:
 
 ```bash
 npm run db:migrate
 ```
 
+The app is private while `ALLOWED_EMAILS` lists only the team: anyone else gets the same screen, but no email.
+
 After changing `src/server/schema.ts`, create the migration with `npm run db:generate`.
 
 ## Before opening to real people
 
-- [ ] Choose an email provider and implement `src/server/mail.ts`. In production nobody can log in until then.
+- [ ] Verify the sending domain in Resend. In production nobody can log in until then.
 - [ ] An accountant validates `src/lib/calc.ts`. Open points: education cap global or per child, the base of the 5% health-plan cap, and the interpolated contribution cap.
 - [ ] A lawyer reviews the consent text. Write the terms and the privacy policy, and register the database with the AAIP.
 - [ ] Test the reading with 100 to 200 real invoices. So far it was only tested with generated ones.

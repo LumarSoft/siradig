@@ -11,11 +11,11 @@ export function LoginForm() {
       <div className="card stack" role="status">
         <h2>Revisá tu mail.</h2>
         <p className="muted">
-          Le mandamos un enlace a <b>{state.sent}</b>. Sirve una sola vez y vence en 15 minutos. Si no lo ves, fijate en correo no deseado.
+          Si <b>{state.sent}</b> tiene acceso, le llega un enlace. Sirve una sola vez y vence en 15 minutos. Si no lo ves, fijate en correo no deseado.
         </p>
         {state.devLink && (
           <div className="notice notice-warn stack">
-            <p>Modo desarrollo: todavía no hay un servicio de mail conectado, así que el enlace aparece acá.</p>
+            <p>Modo desarrollo: el enlace aparece acá.</p>
             <a className="btn btn-dark" href={state.devLink}>Abrir el enlace</a>
           </div>
         )}
