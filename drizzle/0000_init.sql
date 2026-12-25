@@ -1,81 +1,93 @@
-CREATE TABLE "document_files" (
-	"document_id" uuid PRIMARY KEY NOT NULL,
-	"content" "bytea" NOT NULL
+CREATE TABLE `document_files` (
+	`document_id` varchar(36) character set ascii collate ascii_bin NOT NULL,
+	`content` mediumblob NOT NULL,
+	CONSTRAINT `document_files_document_id` PRIMARY KEY(`document_id`)
 );
 --> statement-breakpoint
-CREATE TABLE "documents" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"user_id" uuid NOT NULL,
-	"category" text NOT NULL,
-	"source" text NOT NULL,
-	"issuer_cuit" text,
-	"receipt_type" integer,
-	"point_of_sale" integer,
-	"receipt_number" bigint,
-	"issue_date" date,
-	"period_month" smallint,
-	"amount" numeric(14, 2),
-	"currency" text,
-	"receiver_doc_type" integer,
-	"receiver_doc" text,
-	"file_name" text,
-	"file_type" text,
-	"confirmed_at" timestamp with time zone,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `documents` (
+	`id` varchar(36) character set ascii collate ascii_bin NOT NULL,
+	`user_id` varchar(36) character set ascii collate ascii_bin NOT NULL,
+	`category` enum('rent','health','education','domestic') NOT NULL,
+	`source` enum('qr','qr-edited','manual') NOT NULL,
+	`issuer_cuit` varchar(11),
+	`receipt_type` int,
+	`point_of_sale` int,
+	`receipt_number` int,
+	`issue_date` date,
+	`period_month` smallint,
+	`amount` decimal(14,2),
+	`currency` varchar(8),
+	`receiver_doc_type` int,
+	`receiver_doc` varchar(20),
+	`file_name` varchar(255),
+	`file_type` varchar(32),
+	`confirmed_at` datetime(3),
+	`created_at` datetime(3) NOT NULL,
+	CONSTRAINT `documents_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
-CREATE TABLE "login_tokens" (
-	"token_hash" text PRIMARY KEY NOT NULL,
-	"email" text NOT NULL,
-	"expires_at" timestamp with time zone NOT NULL,
-	"used_at" timestamp with time zone,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `login_tokens` (
+	`token_hash` varchar(64) character set ascii collate ascii_bin NOT NULL,
+	`email` varchar(254) character set ascii collate ascii_bin NOT NULL,
+	`expires_at` datetime(3) NOT NULL,
+	`used_at` datetime(3),
+	`created_at` datetime(3) NOT NULL,
+	CONSTRAINT `login_tokens_token_hash` PRIMARY KEY(`token_hash`)
 );
 --> statement-breakpoint
-CREATE TABLE "profiles" (
-	"user_id" uuid PRIMARY KEY NOT NULL,
-	"monthly_gross" bigint NOT NULL,
-	"spouse" boolean NOT NULL,
-	"children" smallint NOT NULL,
-	"cuil" text,
-	"pays_rent" boolean NOT NULL,
-	"owns_property" boolean NOT NULL,
-	"pays_health" boolean NOT NULL,
-	"pays_education" boolean NOT NULL,
-	"pays_domestic" boolean NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `profiles` (
+	`user_id` varchar(36) character set ascii collate ascii_bin NOT NULL,
+	`monthly_gross` bigint NOT NULL,
+	`spouse` boolean NOT NULL,
+	`children` smallint NOT NULL,
+	`cuil` varchar(11),
+	`pays_rent` boolean NOT NULL,
+	`owns_property` boolean NOT NULL,
+	`pays_health` boolean NOT NULL,
+	`pays_education` boolean NOT NULL,
+	`pays_domestic` boolean NOT NULL,
+	`updated_at` datetime(3) NOT NULL,
+	CONSTRAINT `profiles_user_id` PRIMARY KEY(`user_id`)
 );
 --> statement-breakpoint
-CREATE TABLE "rate_limits" (
-	"key" text PRIMARY KEY NOT NULL,
-	"count" integer NOT NULL,
-	"reset_at" timestamp with time zone NOT NULL
+CREATE TABLE `rate_limits` (
+	`id` varchar(64) character set ascii collate ascii_bin NOT NULL,
+	`hits` int NOT NULL,
+	`reset_at` datetime(3) NOT NULL,
+	CONSTRAINT `rate_limits_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
-CREATE TABLE "sessions" (
-	"token_hash" text PRIMARY KEY NOT NULL,
-	"user_id" uuid NOT NULL,
-	"expires_at" timestamp with time zone NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `sessions` (
+	`token_hash` varchar(64) character set ascii collate ascii_bin NOT NULL,
+	`user_id` varchar(36) character set ascii collate ascii_bin NOT NULL,
+	`expires_at` datetime(3) NOT NULL,
+	`created_at` datetime(3) NOT NULL,
+	CONSTRAINT `sessions_token_hash` PRIMARY KEY(`token_hash`)
 );
 --> statement-breakpoint
-CREATE TABLE "users" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"email" text NOT NULL,
-	"data_consent_version" text,
-	"data_consent_at" timestamp with time zone,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "users_email_unique" UNIQUE("email")
+CREATE TABLE `users` (
+	`id` varchar(36) character set ascii collate ascii_bin NOT NULL,
+	`email` varchar(254) character set ascii collate ascii_bin NOT NULL,
+	`data_consent_version` varchar(32),
+	`data_consent_at` datetime(3),
+	`created_at` datetime(3) NOT NULL,
+	CONSTRAINT `users_id` PRIMARY KEY(`id`),
+	CONSTRAINT `users_email_unique` UNIQUE(`email`)
 );
 --> statement-breakpoint
-CREATE TABLE "waitlist" (
-	"email" text PRIMARY KEY NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE `waitlist` (
+	`email` varchar(254) character set ascii collate ascii_bin NOT NULL,
+	`created_at` datetime(3) NOT NULL,
+	CONSTRAINT `waitlist_email` PRIMARY KEY(`email`)
 );
 --> statement-breakpoint
-ALTER TABLE "document_files" ADD CONSTRAINT "document_files_document_id_documents_id_fk" FOREIGN KEY ("document_id") REFERENCES "public"."documents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "documents" ADD CONSTRAINT "documents_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "profiles" ADD CONSTRAINT "profiles_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "documents_user_idx" ON "documents" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "sessions_user_idx" ON "sessions" USING btree ("user_id");
+ALTER TABLE `document_files` ADD CONSTRAINT `document_files_document_id_documents_id_fk` FOREIGN KEY (`document_id`) REFERENCES `documents`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `documents` ADD CONSTRAINT `documents_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `profiles` ADD CONSTRAINT `profiles_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `sessions` ADD CONSTRAINT `sessions_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX `documents_user_idx` ON `documents` (`user_id`);--> statement-breakpoint
+CREATE INDEX `login_tokens_expires_idx` ON `login_tokens` (`expires_at`);--> statement-breakpoint
+CREATE INDEX `login_tokens_email_idx` ON `login_tokens` (`email`);--> statement-breakpoint
+CREATE INDEX `rate_limits_reset_idx` ON `rate_limits` (`reset_at`);--> statement-breakpoint
+CREATE INDEX `sessions_user_idx` ON `sessions` (`user_id`);--> statement-breakpoint
+CREATE INDEX `sessions_expires_idx` ON `sessions` (`expires_at`);

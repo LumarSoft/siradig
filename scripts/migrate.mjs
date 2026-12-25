@@ -1,12 +1,21 @@
-// Applies pending migrations to DATABASE_URL. The local database migrates itself.
-import { drizzle } from "drizzle-orm/postgres-js";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
-import postgres from "postgres";
+// Applies pending migrations to DATABASE_URL.
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { drizzle } from "drizzle-orm/mysql2";
+import { migrate } from "drizzle-orm/mysql2/migrator";
+import mysql from "mysql2/promise";
+import { connectionOptions } from "../src/server/connection.mjs";
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error("DATABASE_URL is required");
+export async function applyMigrations(url) {
+  const connection = await mysql.createConnection(connectionOptions(url));
+  try {
+    await migrate(drizzle(connection), { migrationsFolder: path.join(import.meta.dirname, "../drizzle") });
+  } finally {
+    await connection.end();
+  }
+}
 
-const client = postgres(url, { max: 1, onnotice: () => {} });
-await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
-await client.end();
-console.log("Migrations applied");
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await applyMigrations(process.env.DATABASE_URL);
+  console.log("Migrations applied");
+}

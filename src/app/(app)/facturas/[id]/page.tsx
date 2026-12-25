@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Revisar" };
 
 export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await requireProfile();
-  const doc = (await getDocument(await getDb(), user.id, (await params).id)) ?? notFound();
+  const doc = (await getDocument(getDb(), user.id, (await params).id)) ?? notFound();
   const fileUrl = `/api/documentos/${doc.id}/archivo`;
   const month = doc.periodMonth ? MONTHS[doc.periodMonth - 1] : null;
   return (

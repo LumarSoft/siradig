@@ -14,7 +14,7 @@ npm install
 npm run dev
 ```
 
-Opens at http://localhost:3000. Nothing else is needed: development uses an embedded Postgres stored in `.data/`, and the login link shows up on screen and in the terminal.
+Opens at http://localhost:3000. It only needs MySQL installed: development starts its own private server, with its data in `.data/`, and never touches other databases on the machine. The login link shows up on screen and in the terminal.
 
 ```bash
 npm test
@@ -46,7 +46,8 @@ No `.env` file is kept in the repository. These variables live in the hosting se
 | Variable | What it is |
 |---|---|
 | `APP_URL` | Public address of the app. Login links are built from it |
-| `DATABASE_URL` | Postgres connection string |
+| `DATABASE_URL` | MySQL 8 or MariaDB: `mysql://user:password@host:3306/siradig`. The server needs `max_allowed_packet` of 16 MB or more |
+| `DATABASE_CA` | Only if the database server uses its own certificate authority: that certificate, in PEM. Remote connections are always encrypted and verified |
 | `FILE_ENCRYPTION_KEY` | 32 bytes in base64 (`openssl rand -base64 32`). Losing it makes every stored file unreadable |
 | `RESEND_API_KEY`, `MAIL_FROM` | Sends the login links, from an address of a domain verified in Resend |
 | `ALLOWED_EMAILS` | Who can log in: `ana@example.com,@example.com`. Empty means nobody, `*` means everyone |

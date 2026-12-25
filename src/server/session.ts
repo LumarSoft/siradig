@@ -25,13 +25,13 @@ export async function setSessionCookie(token: string) {
 export async function clearSession() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) await endSession(await getDb(), token);
+  if (token) await endSession(getDb(), token);
   jar.set(COOKIE, "", { httpOnly: true, secure: isProduction, sameSite: "lax", path: "/", maxAge: 0 });
 }
 
 export const getUser = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;
-  const user = token ? await findSessionUser(await getDb(), token) : null;
+  const user = token ? await findSessionUser(getDb(), token) : null;
   // Checked on every request: taking someone off the list closes their session too.
   return user && canLogIn(user.email) ? user : null;
 });
@@ -51,7 +51,7 @@ export async function requireConsent() {
 }
 
 export const getProfile = cache(async (userId: string) => {
-  const db = await getDb();
+  const db = getDb();
   const [profile] = await db.select().from(profiles).where(eq(profiles.userId, userId));
   return profile ?? null;
 });

@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   const user = await getUser();
   if (!user || !hasConsent(user)) return fail(401, "Tu sesión venció. Volvé a entrar.");
 
-  const db = await getDb();
+  const db = getDb();
   if (!(await allow(db, "upload", user.id, 300, 60 * 60_000))) return fail(429, "Subiste muchos archivos seguidos. Esperá un rato.");
   // Leaves room for the multipart envelope around the file.
   if (Number(request.headers.get("content-length") ?? 0) > MAX_FILE_BYTES + 10_000) return fail(413, MESSAGES["too-big"]);

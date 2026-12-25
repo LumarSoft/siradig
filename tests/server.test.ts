@@ -1,16 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { beforeAll, beforeEach, describe, expect, inject, test } from "vitest";
 import * as auth from "@/server/auth";
 import { sha256 } from "@/server/crypto";
-import { createLocalDb, type Db } from "@/server/db";
+import { connect, type Db } from "@/server/db";
 import * as docs from "@/server/documents";
 import * as t from "@/server/schema";
 import { invoicePdf, qrText } from "./helpers";
 
 let db: Db;
 const key = randomBytes(32);
-beforeAll(async () => { db = await createLocalDb(); });
+beforeAll(() => { db = connect(inject("databaseUrl")); });
 beforeEach(async () => { for (const table of [t.users, t.loginTokens, t.rateLimits]) await db.delete(table); });
 
 async function signIn(email: string) {
@@ -45,6 +45,15 @@ describe("login", () => {
     const [row] = await db.select().from(t.loginTokens);
     expect(row.tokenHash).toBe(sha256(token));
     expect(JSON.stringify(row)).not.toContain(token);
+  });
+  test("a lookalike address never opens somebody else's account", async () => {
+    const ana = await signIn("ana@example.com");
+    // MySQL's usual collations would consider these equal to the one above.
+    for (const email of ["ANA@example.com", "ana@EXAMPLE.com"]) {
+      const other = await signIn(email);
+      expect(other.user.id).not.toBe(ana.user.id);
+    }
+    await expect(auth.createLoginToken(db, "aná@example.com", "1.1.1.1")).rejects.toThrow();
   });
   test("stops after five links for the same address", async () => {
     for (let i = 0; i < 5; i++) expect(await auth.createLoginToken(db, "ana@example.com", `1.1.1.${i}`)).not.toBeNull();

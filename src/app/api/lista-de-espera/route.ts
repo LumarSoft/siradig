@@ -22,10 +22,10 @@ export async function POST(request: Request) {
   const email = z.email().max(254).safeParse(normalizeEmail(body.data?.email ?? ""));
   if (!email.success) return Response.json({ error: "invalid-email" }, { status: 400, headers });
 
-  const db = await getDb();
+  const db = getDb();
   if (!(await allow(db, "waitlist", await clientIp(), 10, 60 * 60_000)))
     return Response.json({ error: "too-many" }, { status: 429, headers });
   // Same answer for a repeated address: it does not reveal who is on the list.
-  await db.insert(waitlist).values({ email: email.data }).onConflictDoNothing();
+  await db.insert(waitlist).values({ email: email.data }).onDuplicateKeyUpdate({ set: { email: email.data } });
   return Response.json({ ok: true }, { status: 201, headers });
 }

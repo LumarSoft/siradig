@@ -38,7 +38,7 @@ function progressText(category: Category, docs: DocumentView[]) {
 
 export default async function DocumentsPage() {
   const { user, profile } = await requireProfile();
-  const documents = await listDocuments(await getDb(), user.id);
+  const documents = await listDocuments(getDb(), user.id);
   const active = activeCategories(profile);
   const shown = CATEGORIES.filter((c) => active.includes(c) || documents.some((d) => d.category === c));
   const { estimate, pending } = summarize(profile, documents);

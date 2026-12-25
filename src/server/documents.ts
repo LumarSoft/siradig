@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { and, asc, count, eq } from "drizzle-orm";
 import type { Category } from "@/lib/categories";
 import { formatReceiptNumber } from "@/lib/receipt";
@@ -76,20 +77,19 @@ export async function createFromFile(
 
   const receipt = await readReceipt(file.bytes, type);
   const id = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(documents)
-      .values({
-        userId,
-        category: file.category,
-        source: receipt ? "qr" : "manual",
-        ...receipt,
-        periodMonth: defaultPeriodMonth(receipt?.issueDate ?? null),
-        fileName: file.name.replace(/[\u0000-\u001f\u007f]/g, "").slice(-120) || "archivo",
-        fileType: type,
-      })
-      .returning({ id: documents.id });
-    await tx.insert(documentFiles).values({ documentId: row.id, content: encrypt(file.bytes, key, row.id) });
-    return row.id;
+    const id = randomUUID();
+    await tx.insert(documents).values({
+      id,
+      userId,
+      category: file.category,
+      source: receipt ? "qr" : "manual",
+      ...receipt,
+      periodMonth: defaultPeriodMonth(receipt?.issueDate ?? null),
+      fileName: file.name.replace(/[\u0000-\u001f\u007f]/g, "").slice(-120) || "archivo",
+      fileType: type,
+    });
+    await tx.insert(documentFiles).values({ documentId: id, content: encrypt(file.bytes, key, id) });
+    return id;
   });
   return { id, read: receipt !== null };
 }
@@ -97,8 +97,9 @@ export async function createFromFile(
 /** An expense typed by hand, without a file. */
 export async function createByHand(db: Db, userId: string, category: Category) {
   if (!(await hasRoom(db, userId))) return null;
-  const [row] = await db.insert(documents).values({ userId, category, source: "manual" }).returning({ id: documents.id });
-  return row.id;
+  const id = randomUUID();
+  await db.insert(documents).values({ id, userId, category, source: "manual" });
+  return id;
 }
 
 /** Saves corrections and records that the person looked at them. */
@@ -107,12 +108,11 @@ export async function saveDocument(db: Db, userId: string, id: string, input: Do
   const [before] = await db.select().from(documents).where(owned(userId, id));
   if (!before) return null;
   const corrected = PRINTED.some((field) => before[field] !== input[field]);
-  const [row] = await db
+  await db
     .update(documents)
     .set({ ...input, source: before.source === "qr" && corrected ? "qr-edited" : before.source, confirmedAt: new Date() })
-    .where(owned(userId, id))
-    .returning({ id: documents.id });
-  return row ? getDocument(db, userId, id) : null;
+    .where(owned(userId, id));
+  return getDocument(db, userId, id);
 }
 
 export async function deleteDocument(db: Db, userId: string, id: string) {

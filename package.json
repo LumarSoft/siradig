@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -14,11 +14,10 @@
     "vercel-build": "node scripts/migrate.mjs && next build"
   },
   "dependencies": {
-    "@electric-sql/pglite": "^0.6.4",
     "@hyzyla/pdfium": "^3.0.1",
     "drizzle-orm": "^0.45.4",
+    "mysql2": "^3.27.0",
     "next": "16.5.3",
-    "postgres": "^4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",

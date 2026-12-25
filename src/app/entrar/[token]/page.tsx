@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Entrar" };
 // find, so the session only starts when the person presses the button.
 export default async function ConfirmPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const email = await peekLoginToken(await getDb(), token);
+  const email = await peekLoginToken(getDb(), token);
   return (
     <main className="narrow">
       <Brand />

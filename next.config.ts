@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   // Every screen is private and per user, so nothing is prerendered or cached.
   cacheComponents: false,
   // These load .wasm files from their own folder at runtime.
-  serverExternalPackages: ["@electric-sql/pglite", "@hyzyla/pdfium", "zxing-wasm"],
+  serverExternalPackages: ["@hyzyla/pdfium", "zxing-wasm"],
   outputFileTracingIncludes: {
     "/api/documentos": ["./node_modules/zxing-wasm/dist/reader/*.wasm", "./node_modules/@hyzyla/pdfium/dist/*.wasm"],
   },

@@ -14,7 +14,7 @@ const list = new Intl.ListFormat("es-AR", { type: "conjunction" });
 
 export default async function ResultPage() {
   const { user, profile } = await requireProfile();
-  const documents = await listDocuments(await getDb(), user.id);
+  const documents = await listDocuments(getDb(), user.id);
   const { paid, estimate: e, pending, gaps } = summarize(profile, documents);
   const rows = activeCategories(profile).filter((c) => paid[c] > 0);
 

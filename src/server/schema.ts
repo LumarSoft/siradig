@@ -3,56 +3,70 @@ import {
   boolean,
   customType,
   date,
+  datetime,
+  decimal,
   index,
-  integer,
-  numeric,
-  pgTable,
+  int,
+  mysqlEnum,
+  mysqlTable,
   smallint,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+  varchar,
+} from "drizzle-orm/mysql-core";
 
-const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
-  dataType: () => "bytea",
-  toDriver: (value) => value,
-  fromDriver: (value) => Buffer.from(value),
-});
+/**
+ * Text compared byte by byte. MySQL's default collations treat "a", "A" and "á"
+ * as equal, which would let one email address match somebody else's account.
+ */
+const exact = (length: number) =>
+  customType<{ data: string }>({ dataType: () => `varchar(${length}) character set ascii collate ascii_bin` });
 
-const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const uuid = exact(36);
+const hash = exact(64);
+const email = exact(254);
 
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: text("email").notNull().unique(),
+const mediumblob = customType<{ data: Buffer }>({ dataType: () => "mediumblob" });
+
+/** Always UTC. Dates are set by the app, not by the server's clock. */
+const moment = (name: string) => datetime(name, { mode: "date", fsp: 3 });
+const createdAt = () => moment("created_at").notNull().$defaultFn(() => new Date());
+const id = () => uuid("id").primaryKey().$defaultFn(() => crypto.randomUUID());
+
+export const users = mysqlTable("users", {
+  id: id(),
+  email: email("email").notNull().unique(),
   // Which wording of the data consent was accepted, and when. Null until accepted.
-  dataConsentVersion: text("data_consent_version"),
-  dataConsentAt: timestamp("data_consent_at", { withTimezone: true }),
+  dataConsentVersion: varchar("data_consent_version", { length: 32 }),
+  dataConsentAt: moment("data_consent_at"),
   createdAt: createdAt(),
 });
 
 /** One-time login links. Only the hash of the token is stored. */
-export const loginTokens = pgTable("login_tokens", {
-  tokenHash: text("token_hash").primaryKey(),
-  email: text("email").notNull(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  usedAt: timestamp("used_at", { withTimezone: true }),
-  createdAt: createdAt(),
-});
+export const loginTokens = mysqlTable(
+  "login_tokens",
+  {
+    tokenHash: hash("token_hash").primaryKey(),
+    email: email("email").notNull(),
+    expiresAt: moment("expires_at").notNull(),
+    usedAt: moment("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("login_tokens_expires_idx").on(t.expiresAt), index("login_tokens_email_idx").on(t.email)],
+);
 
-export const sessions = pgTable(
+export const sessions = mysqlTable(
   "sessions",
   {
-    tokenHash: text("token_hash").primaryKey(),
+    tokenHash: hash("token_hash").primaryKey(),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    expiresAt: moment("expires_at").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("sessions_user_idx").on(t.userId)],
+  (t) => [index("sessions_user_idx").on(t.userId), index("sessions_expires_idx").on(t.expiresAt)],
 );
 
-export const profiles = pgTable("profiles", {
+export const profiles = mysqlTable("profiles", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
@@ -60,64 +74,68 @@ export const profiles = pgTable("profiles", {
   spouse: boolean("spouse").notNull(),
   children: smallint("children").notNull(),
   /** Optional. Only used to check that invoices are in the user's name. */
-  cuil: text("cuil"),
+  cuil: varchar("cuil", { length: 11 }),
   paysRent: boolean("pays_rent").notNull(),
   ownsProperty: boolean("owns_property").notNull(),
   paysHealth: boolean("pays_health").notNull(),
   paysEducation: boolean("pays_education").notNull(),
   paysDomestic: boolean("pays_domestic").notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: moment("updated_at").notNull(),
 });
 
-export const documents = pgTable(
+export const documents = mysqlTable(
   "documents",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    id: id(),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    category: text("category", { enum: ["rent", "health", "education", "domestic"] }).notNull(),
+    category: mysqlEnum("category", ["rent", "health", "education", "domestic"]).notNull(),
     /** Where the data came from: the invoice QR, the QR and then corrected, or typed. */
-    source: text("source", { enum: ["qr", "qr-edited", "manual"] }).notNull(),
-    issuerCuit: text("issuer_cuit"),
-    receiptType: integer("receipt_type"),
-    pointOfSale: integer("point_of_sale"),
-    receiptNumber: bigint("receipt_number", { mode: "number" }),
+    source: mysqlEnum("source", ["qr", "qr-edited", "manual"]).notNull(),
+    issuerCuit: varchar("issuer_cuit", { length: 11 }),
+    receiptType: int("receipt_type"),
+    pointOfSale: int("point_of_sale"),
+    receiptNumber: int("receipt_number"),
     issueDate: date("issue_date", { mode: "string" }),
     /** Month of 2026 the expense belongs to, 1 to 12. */
     periodMonth: smallint("period_month"),
-    amount: numeric("amount", { precision: 14, scale: 2, mode: "number" }),
-    currency: text("currency"),
-    receiverDocType: integer("receiver_doc_type"),
-    receiverDoc: text("receiver_doc"),
-    fileName: text("file_name"),
-    fileType: text("file_type"),
-    /** Set when the user says the data is right. Cleared by any later change. */
-    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    amount: decimal("amount", { precision: 14, scale: 2, mode: "number" }),
+    currency: varchar("currency", { length: 8 }),
+    receiverDocType: int("receiver_doc_type"),
+    receiverDoc: varchar("receiver_doc", { length: 20 }),
+    fileName: varchar("file_name", { length: 255 }),
+    fileType: varchar("file_type", { length: 32 }),
+    /** Set when the user says the data is right. */
+    confirmedAt: moment("confirmed_at"),
     createdAt: createdAt(),
   },
   (t) => [index("documents_user_idx").on(t.userId)],
 );
 
 /** File contents, encrypted by the app. Kept apart so listings never load them. */
-export const documentFiles = pgTable("document_files", {
+export const documentFiles = mysqlTable("document_files", {
   documentId: uuid("document_id")
     .primaryKey()
     .references(() => documents.id, { onDelete: "cascade" }),
-  content: bytea("content").notNull(),
+  content: mediumblob("content").notNull(),
 });
 
-export const waitlist = pgTable("waitlist", {
-  email: text("email").primaryKey(),
+export const waitlist = mysqlTable("waitlist", {
+  email: email("email").primaryKey(),
   createdAt: createdAt(),
 });
 
 /** Fixed-window counters. Keys are hashed, so no raw IP or email is kept. */
-export const rateLimits = pgTable("rate_limits", {
-  key: text("key").primaryKey(),
-  count: integer("count").notNull(),
-  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
-});
+export const rateLimits = mysqlTable(
+  "rate_limits",
+  {
+    key: hash("id").primaryKey(),
+    count: int("hits").notNull(),
+    resetAt: moment("reset_at").notNull(),
+  },
+  (t) => [index("rate_limits_reset_idx").on(t.resetAt)],
+);
 
 export type User = typeof users.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;

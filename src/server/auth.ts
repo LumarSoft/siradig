@@ -44,15 +44,15 @@ export async function peekLoginToken(db: Db, token: string): Promise<string | nu
 export async function redeemLoginToken(db: Db, token: string): Promise<string | null> {
   return db.transaction(async (tx) => {
     // A single conditional update, so two simultaneous clicks cannot both win.
-    const [used] = await tx
-      .update(loginTokens)
-      .set({ usedAt: new Date() })
-      .where(isUsable(token))
-      .returning({ email: loginTokens.email });
-    if (!used) return null;
+    const [result] = await tx.update(loginTokens).set({ usedAt: new Date() }).where(isUsable(token));
+    if (result.affectedRows !== 1) return null;
+    const [{ email }] = await tx
+      .select({ email: loginTokens.email })
+      .from(loginTokens)
+      .where(eq(loginTokens.tokenHash, sha256(token)));
 
-    await tx.insert(users).values({ email: used.email }).onConflictDoNothing();
-    const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.email, used.email));
+    await tx.insert(users).values({ email }).onDuplicateKeyUpdate({ set: { email } });
+    const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
 
     const session = newToken();
     await tx.delete(sessions).where(lt(sessions.expiresAt, new Date()));

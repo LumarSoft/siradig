@@ -34,7 +34,7 @@ export async function requestLogin(_: LoginState, form: FormData): Promise<Login
   if (!parsed.success) return { error: "Revisá el mail: parece incompleto." };
   const email = parsed.data;
   try {
-    const token = await createLoginToken(await getDb(), email, await clientIp());
+    const token = await createLoginToken(getDb(), email, await clientIp());
     if (!token) return { error: "Pediste varios enlaces seguidos. Esperá 15 minutos y probá de nuevo." };
     // Same answer as a real send, so nobody can find out who is on the list.
     if (!canLogIn(email)) return { sent: email };
@@ -48,7 +48,7 @@ export async function requestLogin(_: LoginState, form: FormData): Promise<Login
 }
 
 export async function confirmLogin(form: FormData) {
-  const session = await redeemLoginToken(await getDb(), text(form, "token"));
+  const session = await redeemLoginToken(getDb(), text(form, "token"));
   if (!session) redirect("/entrar?vencido=1");
   await setSessionCookie(session);
   redirect("/facturas");
@@ -64,7 +64,7 @@ export async function logout() {
 export async function acceptDataUse(form: FormData) {
   const user = await requireUser();
   if (form.get("accept") !== "on") redirect("/bienvenida");
-  const db = await getDb();
+  const db = getDb();
   await db
     .update(users)
     .set({ dataConsentVersion: DATA_CONSENT_VERSION, dataConsentAt: new Date() })
@@ -96,11 +96,11 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
     paysDomestic: yes("paysDomestic"),
     updatedAt: new Date(),
   };
-  const db = await getDb();
+  const db = getDb();
   await db
     .insert(profiles)
     .values({ userId: user.id, ...values })
-    .onConflictDoUpdate({ target: profiles.userId, set: values });
+    .onDuplicateKeyUpdate({ set: values });
   revalidatePath("/", "layout"); // the menu appears once there are answers
   redirect("/facturas");
 }
@@ -111,7 +111,7 @@ export async function addByHand(form: FormData) {
   const user = await requireConsent();
   const category = form.get("category");
   if (!isCategory(category)) return;
-  const id = await createByHand(await getDb(), user.id, category);
+  const id = await createByHand(getDb(), user.id, category);
   redirect(id ? `/facturas/${id}` : "/facturas");
 }
 
@@ -147,7 +147,7 @@ export async function reviewDocument(_: FormState, form: FormData): Promise<Form
   const amount = amountInput ? parseAmount(amountInput) : null;
   if (amountInput && (!amount || amount > 1e11)) return { error: "Revisá el monto." };
 
-  const saved = await saveDocument(await getDb(), user.id, text(form, "id"), {
+  const saved = await saveDocument(getDb(), user.id, text(form, "id"), {
     category,
     ...fields.data,
     periodMonth: fields.data.periodMonth ?? defaultPeriodMonth(fields.data.issueDate),
@@ -161,7 +161,7 @@ export async function reviewDocument(_: FormState, form: FormData): Promise<Form
 
 export async function removeDocument(form: FormData) {
   const user = await requireConsent();
-  await deleteDocument(await getDb(), user.id, text(form, "id"));
+  await deleteDocument(getDb(), user.id, text(form, "id"));
   revalidatePath("/facturas");
   redirect("/facturas");
 }
@@ -171,7 +171,7 @@ export async function removeDocument(form: FormData) {
 export async function removeAccount(form: FormData) {
   const user = await requireUser();
   if (form.get("confirm") !== "on") redirect("/cuenta");
-  await deleteAccount(await getDb(), user);
+  await deleteAccount(getDb(), user);
   await clearSession();
   redirect("/entrar?borrado=1");
 }
