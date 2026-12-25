@@ -9,7 +9,7 @@ import { DATA_CONSENT_VERSION } from "@/lib/consent";
 import { parseAmount } from "@/lib/format";
 import { defaultPeriodMonth } from "@/lib/review";
 import { isValidTaxId, onlyDigits } from "@/lib/tax-id";
-import { canLogIn, hasMailLeft } from "@/server/access";
+import { canLogIn, hasMailLeft, isInviteOpen, wasInvited } from "@/server/access";
 import { createLoginToken, deleteAccount, normalizeEmail, redeemLoginToken } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { createByHand, deleteDocument, markLoaded, MAX_DOCUMENTS, saveDocument } from "@/server/documents";
@@ -34,11 +34,17 @@ export async function requestLogin(_: LoginState, form: FormData): Promise<Login
   if (!parsed.success) return { error: "Revisá el mail: parece incompleto." };
   const email = parsed.data;
   try {
-    const token = await createLoginToken(getDb(), email, await clientIp());
+    const db = getDb();
+    const code = text(form, "invite");
+    // Checked before looking at the email, so the answer says nothing about it.
+    if (code && !(await isInviteOpen(db, code))) return { error: "Esta invitación ya no funciona. Pedile una nueva a quien te la pasó." };
+    const listed = canLogIn(email);
+    const invited = !listed && code !== "";
+    const token = await createLoginToken(db, email, await clientIp(), invited);
     if (!token) return { error: "Pediste varios enlaces seguidos. Esperá 15 minutos y probá de nuevo." };
     // Same answer as a real send, so nobody can find out who is on the list.
-    if (!canLogIn(email)) return { sent: email };
-    if (!(await hasMailLeft(getDb()))) {
+    if (!listed && !invited && !(await wasInvited(db, email))) return { sent: email };
+    if (!(await hasMailLeft(db))) {
       console.error("Daily email limit reached");
       return { error: "Hoy ya mandamos el máximo de mails. Probá de nuevo mañana." };
     }

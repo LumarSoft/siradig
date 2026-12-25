@@ -4,7 +4,7 @@ import { requestLogin } from "@/app/actions";
 import { SubmitButton } from "./submit-button";
 import { useFormAction } from "./use-form-action";
 
-export function LoginForm() {
+export function LoginForm({ invite }: { invite?: string }) {
   const { state, pending, formProps } = useFormAction(requestLogin, {});
   if (state.sent)
     return (
@@ -23,6 +23,7 @@ export function LoginForm() {
     );
   return (
     <form {...formProps} className="stack">
+      {invite && <input type="hidden" name="invite" value={invite} />}
       <label className="field" htmlFor="email">
         <span className="label">Tu mail</span>
         <input className="input" id="email" name="email" type="email" autoComplete="email" required placeholder="tu@mail.com" />

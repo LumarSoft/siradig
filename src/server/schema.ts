@@ -37,6 +37,8 @@ export const users = mysqlTable("users", {
   // Which wording of the data consent was accepted, and when. Null until accepted.
   dataConsentVersion: varchar("data_consent_version", { length: 32 }),
   dataConsentAt: moment("data_consent_at"),
+  /** Set when the account came in with an invite link instead of being on the list. */
+  invitedAt: moment("invited_at"),
   createdAt: createdAt(),
 });
 
@@ -48,10 +50,18 @@ export const loginTokens = mysqlTable(
     email: email("email").notNull(),
     expiresAt: moment("expires_at").notNull(),
     usedAt: moment("used_at"),
+    invited: boolean("invited").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("login_tokens_expires_idx").on(t.expiresAt), index("login_tokens_email_idx").on(t.email)],
 );
+
+/** Links that let people in without being on the list. Only the hash of the code is stored. */
+export const invites = mysqlTable("invites", {
+  codeHash: hash("code_hash").primaryKey(),
+  createdAt: createdAt(),
+  closedAt: moment("closed_at"),
+});
 
 export const sessions = mysqlTable(
   "sessions",

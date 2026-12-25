@@ -15,8 +15,9 @@ export const normalizeEmail = (value: string) => value.trim().toLowerCase();
 /**
  * Creates a login link token, or null when there were too many attempts.
  * It never says whether the email already has an account.
+ * `invited` marks the account as coming from an invite once the link is used.
  */
-export async function createLoginToken(db: Db, email: string, ip: string): Promise<string | null> {
+export async function createLoginToken(db: Db, email: string, ip: string, invited = false): Promise<string | null> {
   const byEmail = await allow(db, "login-email", email, 5, 15 * MINUTE);
   const byIp = await allow(db, "login-ip", ip, 30, 60 * MINUTE);
   if (!byEmail || !byIp) return null;
@@ -26,6 +27,7 @@ export async function createLoginToken(db: Db, email: string, ip: string): Promi
   await db.insert(loginTokens).values({
     tokenHash: sha256(token),
     email,
+    invited,
     expiresAt: new Date(Date.now() + LOGIN_LINK_MINUTES * MINUTE),
   });
   return token;
@@ -46,12 +48,13 @@ export async function redeemLoginToken(db: Db, token: string): Promise<string | 
     // A single conditional update, so two simultaneous clicks cannot both win.
     const [result] = await tx.update(loginTokens).set({ usedAt: new Date() }).where(isUsable(token));
     if (result.affectedRows !== 1) return null;
-    const [{ email }] = await tx
-      .select({ email: loginTokens.email })
+    const [{ email, invited }] = await tx
+      .select({ email: loginTokens.email, invited: loginTokens.invited })
       .from(loginTokens)
       .where(eq(loginTokens.tokenHash, sha256(token)));
 
-    await tx.insert(users).values({ email }).onDuplicateKeyUpdate({ set: { email } });
+    const account = invited ? { email, invitedAt: new Date() } : { email };
+    await tx.insert(users).values(account).onDuplicateKeyUpdate({ set: account });
     const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
 
     const session = newToken();

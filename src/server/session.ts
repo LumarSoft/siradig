@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { DATA_CONSENT_VERSION } from "@/lib/consent";
-import { canLogIn } from "./access";
+import { hasAccess } from "./access";
 import { endSession, findSessionUser, SESSION_DAYS } from "./auth";
 import { getDb } from "./db";
 import { isProduction } from "./env";
@@ -33,7 +33,7 @@ export const getUser = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;
   const user = token ? await findSessionUser(getDb(), token) : null;
   // Checked on every request: taking someone off the list closes their session too.
-  return user && canLogIn(user.email) ? user : null;
+  return user && hasAccess(user) ? user : null;
 });
 
 export async function requireUser() {

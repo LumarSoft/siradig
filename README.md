@@ -25,6 +25,7 @@ npm test
 | Step | Where |
 |---|---|
 | Login by email link, no password. Links work once, for 15 minutes | `src/server/auth.ts`, `src/server/session.ts` |
+| Invite link: lets people in without being on the list | `scripts/invite.mjs`, `/invitacion` |
 | Data consent, versioned: a new wording asks everyone again | `src/lib/consent.ts`, `/bienvenida` |
 | Answers that decide which expenses apply | `/preguntas` |
 | Upload: the type is decided by content and the file is stored encrypted | `src/server/documents.ts`, `/api/documentos` |
@@ -64,7 +65,13 @@ On Vercel the build applies the pending migrations by itself; elsewhere:
 npm run db:migrate
 ```
 
-The app is private while `ALLOWED_EMAILS` lists only the team: anyone else gets the same screen, but no email.
+The app is private while `ALLOWED_EMAILS` lists only the team: anyone else gets the same screen, but no email. To let more people in, create an invite link. It needs no restart:
+
+```bash
+node scripts/invite.mjs new
+```
+
+`off` closes it and `status` says whether it is open and how many accounts it brought. There is one open link at a time, and it is shown only when created. People who already came in keep their account after it is closed.
 
 To publish on a Linux server with pm2 and nginx, `npm run deploy` checks the code, builds a self-contained package, applies the migrations, and goes back to the previous version if the new one does not answer:
 

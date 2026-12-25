@@ -1,20 +1,21 @@
 import { randomBytes } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
 import { eq } from "drizzle-orm";
-import { beforeAll, beforeEach, describe, expect, inject, test } from "vitest";
-import { hasMailLeft } from "@/server/access";
+import { beforeAll, beforeEach, describe, expect, inject, test, vi } from "vitest";
+import { hasAccess, hasMailLeft, isInviteOpen, wasInvited } from "@/server/access";
 import * as auth from "@/server/auth";
 import { createBackup } from "@/server/backup";
 import { sha256 } from "@/server/crypto";
 import { connect, type Db } from "@/server/db";
 import * as docs from "@/server/documents";
 import * as t from "@/server/schema";
+import { runInvite } from "../scripts/invite.mjs";
 import { invoicePdf, qrText } from "./helpers";
 
 let db: Db;
 const key = randomBytes(32);
 beforeAll(() => { db = connect(inject("databaseUrl")); });
-beforeEach(async () => { for (const table of [t.users, t.loginTokens, t.rateLimits]) await db.delete(table); });
+beforeEach(async () => { for (const table of [t.users, t.loginTokens, t.rateLimits, t.invites]) await db.delete(table); });
 
 async function signIn(email: string) {
   const token = await auth.createLoginToken(db, email, "1.1.1.1");
@@ -74,6 +75,39 @@ describe("login", () => {
     const again = await signIn("ana@example.com");
     await db.update(t.sessions).set({ expiresAt: new Date(Date.now() - 1000) });
     expect(await auth.findSessionUser(db, again.session)).toBeNull();
+  });
+});
+
+describe("invites", () => {
+  const url = inject("databaseUrl");
+  const newCode = async () => (await runInvite(url, "new", "https://app.example.com/")).match(/^https:\/\/app\.example\.com\/invitacion\/([\w-]{22})$/)![1];
+
+  test("an open link works, until it is closed or replaced", async () => {
+    const first = await newCode();
+    expect(await isInviteOpen(db, first)).toBe(true);
+    for (const code of ["", "invented", first.toUpperCase()]) expect(await isInviteOpen(db, code)).toBe(false);
+    const second = await newCode();
+    expect(await isInviteOpen(db, first)).toBe(false);
+    expect(await isInviteOpen(db, second)).toBe(true);
+    expect(await runInvite(url, "off")).toBe("Invitación apagada. Cuentas creadas con invitación: 0.");
+    expect(await isInviteOpen(db, second)).toBe(false);
+    expect(JSON.stringify(await db.select().from(t.invites))).not.toContain(second);
+    await expect(runInvite(url, "borrar")).rejects.toThrow(/Usage/);
+  });
+  test("whoever came in with one keeps the access after it is closed", async () => {
+    vi.stubEnv("ALLOWED_EMAILS", "ana@example.com");
+    await newCode();
+    const token = await auth.createLoginToken(db, "beto@example.com", "1.1.1.1", true);
+    expect(await wasInvited(db, "beto@example.com")).toBe(false); // asking for the link is not enough
+    const user = (await auth.findSessionUser(db, (await auth.redeemLoginToken(db, token!))!))!;
+    expect(await runInvite(url, "off")).toContain("invitación: 1.");
+    expect(hasAccess(user)).toBe(true);
+    // Coming back later, without the invite, changes nothing.
+    const again = (await signIn("beto@example.com")).user;
+    expect(again.id).toBe(user.id);
+    expect(hasAccess(again)).toBe(true);
+    expect(hasAccess((await signIn("caro@example.com")).user)).toBe(false);
+    vi.unstubAllEnvs();
   });
 });
 

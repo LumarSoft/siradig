@@ -13,10 +13,10 @@ cp -R drizzle release/app/drizzle
 # Local secrets and data must never travel with the build.
 rm -rf release/app/.data release/app/.env* release/app/tests
 
-# Migrations as a single file: the traced node_modules only has what the app uses.
-npx esbuild scripts/migrate.mjs --bundle --platform=node --format=esm --log-level=error \
+# Each script as a single file: the traced node_modules only has what the app uses.
+npx esbuild scripts/migrate.mjs scripts/invite.mjs --bundle --platform=node --format=esm --log-level=error \
   --banner:js='import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);' \
-  --outfile=release/app/scripts/migrate.mjs
+  --outdir=release/app/scripts --out-extension:.js=.mjs
 
 # sharp is compiled per platform: swap this machine's build for the Linux one.
 SHARP="$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/sharp/package.json")).version')"
