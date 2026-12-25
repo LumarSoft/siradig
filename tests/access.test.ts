@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { canLogIn } from "@/server/access";
+import { canLogIn, isPrivate } from "@/server/access";
 import { sendLoginLink } from "@/server/mail";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -16,6 +16,12 @@ test("an empty list closes production and leaves development open", () => {
   expect(canLogIn("ana@example.com", undefined, true)).toBe(false);
   expect(canLogIn("ana@example.com", undefined, false)).toBe(true);
   expect(canLogIn("ana@example.com", "*", true)).toBe(true);
+});
+test("knows when a new person needs an invite", () => {
+  expect(isPrivate("ana@example.com", true)).toBe(true);
+  expect(isPrivate("", true)).toBe(true);
+  expect(isPrivate("ana@example.com, *", true)).toBe(false);
+  expect(isPrivate("", false)).toBe(false);
 });
 test("sends the link through the provider, and fails loudly", async () => {
   vi.stubEnv("RESEND_API_KEY", "test-key");

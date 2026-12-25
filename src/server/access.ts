@@ -6,15 +6,23 @@ import { isProduction } from "./env";
 import { allow } from "./rate-limit";
 import { invites, users, type User } from "./schema";
 
+const entriesOf = (list = "") => list.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+
 /**
  * Who can log in while the app is private: ALLOWED_EMAILS, separated by commas.
  * An entry such as "@lumarsoft.com" allows a whole domain, and "*" opens the app
  * to everyone. In production an empty list means nobody.
  */
 export function canLogIn(email: string, list = process.env.ALLOWED_EMAILS, production = isProduction) {
-  const entries = (list ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const entries = entriesOf(list);
   if (entries.length === 0) return !production;
   return entries.some((entry) => entry === "*" || (entry.startsWith("@") ? email.endsWith(entry) : email === entry));
+}
+
+/** Whether a new person needs an invite, so the login page can say it. */
+export function isPrivate(list = process.env.ALLOWED_EMAILS, production = isProduction) {
+  const entries = entriesOf(list);
+  return entries.length === 0 ? production : !entries.includes("*");
 }
 
 /** Whether an invite link still lets new people in. */

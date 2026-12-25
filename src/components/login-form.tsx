@@ -4,15 +4,17 @@ import { requestLogin } from "@/app/actions";
 import { SubmitButton } from "./submit-button";
 import { useFormAction } from "./use-form-action";
 
-export function LoginForm({ invite }: { invite?: string }) {
+export function LoginForm({ invite, inviteOnly }: { invite?: string; inviteOnly?: boolean }) {
   const { state, pending, formProps } = useFormAction(requestLogin, {});
   if (state.sent)
     return (
       <div className="card stack" role="status">
         <h2>Revisá tu mail.</h2>
         <p className="muted">
-          Si <b>{state.sent}</b> tiene acceso, le llega un enlace. Sirve una sola vez y vence en 15 minutos. Si no lo ves, fijate en correo no deseado.
+          {/* Without an invite the answer is the same for everyone: it must not tell who has an account. */}
+          {invite ? <>Le mandamos un enlace a <b>{state.sent}</b>.</> : <>Si <b>{state.sent}</b> tiene acceso, le llega un enlace.</>} Sirve una sola vez y vence en 15 minutos. Si no lo ves, fijate en correo no deseado.
         </p>
+        {inviteOnly && <p className="muted">Si todavía no tenés cuenta no te va a llegar nada: abrí el link de invitación y pedilo desde ahí.</p>}
         {state.devLink && (
           <div className="notice notice-warn stack">
             <p>Modo desarrollo: el enlace aparece acá.</p>
