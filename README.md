@@ -1,0 +1,63 @@
+# siradig
+
+Inner app of the SiRADIG deductions assistant: login, invoice upload and reading, review and tax estimate. The landing lives in [siradig-landing](https://github.com/LumarSoft/siradig-landing).
+
+"siradig" is an internal working name. SiRADIG is the name of an ARCA form, so it must not become the public brand without legal advice.
+
+## Run
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Opens at http://localhost:3000. Nothing else is needed: development uses an embedded Postgres stored in `.data/`, and the login link shows up on screen and in the terminal.
+
+```bash
+npm test
+```
+
+## How it works
+
+| Step | Where |
+|---|---|
+| Login by email link, no password. Links work once, for 15 minutes | `src/server/auth.ts`, `src/server/session.ts` |
+| Data consent, versioned: a new wording asks everyone again | `src/lib/consent.ts`, `/bienvenida` |
+| Answers that decide which expenses apply | `/preguntas` |
+| Upload: the type is decided by content and the file is stored encrypted | `src/server/documents.ts`, `/api/documentos` |
+| Reading: the QR that ARCA requires on electronic invoices. No AI | `src/server/read-file.ts`, `src/lib/receipt.ts` |
+| Status of each invoice: ready, review or excluded | `src/lib/review.ts` |
+| Estimate and missing months | `src/lib/calc.ts`, `src/lib/summary.ts` |
+| Waitlist for the landing | `/api/lista-de-espera` |
+
+Rules to keep:
+
+- Every query on user data filters by the owner's id. Pages, actions and routes check the session on their own.
+- The app never asks for the clave fiscal and never talks to ARCA.
+- File contents, names and tax ids do not go to the logs.
+
+## Deploy
+
+Set the variables in `.env.example`, then run the migrations:
+
+```bash
+npm run db:migrate
+```
+
+After changing `src/server/schema.ts`, create the migration with `npm run db:generate`.
+
+## Before opening to real people
+
+- [ ] Choose an email provider and implement `src/server/mail.ts`. In production nobody can log in until then.
+- [ ] An accountant validates `src/lib/calc.ts`. Open points: education cap global or per child, the base of the 5% health-plan cap, and the interpolated contribution cap.
+- [ ] A lawyer reviews the consent text. Write the terms and the privacy policy, and register the database with the AAIP.
+- [ ] Test the reading with 100 to 200 real invoices. So far it was only tested with generated ones.
+- [ ] Check the deployed upload: the reader loads two `.wasm` files that the host has to include.
+- [ ] Backups, and how long the data is kept.
+
+## Not built yet
+
+Payment, the step-by-step loading into SiRADIG, the browser extension, and reading documents that have no QR.

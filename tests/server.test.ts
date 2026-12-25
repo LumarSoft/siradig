@@ -1,0 +1,122 @@
+import { randomBytes } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import * as auth from "@/server/auth";
+import { sha256 } from "@/server/crypto";
+import { createLocalDb, type Db } from "@/server/db";
+import * as docs from "@/server/documents";
+import * as t from "@/server/schema";
+import { invoicePdf, qrText } from "./helpers";
+
+let db: Db;
+const key = randomBytes(32);
+beforeAll(async () => { db = await createLocalDb(); });
+beforeEach(async () => { for (const table of [t.users, t.loginTokens, t.rateLimits]) await db.delete(table); });
+
+async function signIn(email: string) {
+  const token = await auth.createLoginToken(db, email, "1.1.1.1");
+  const session = await auth.redeemLoginToken(db, token!);
+  return { session: session!, user: (await auth.findSessionUser(db, session!))! };
+}
+
+describe("login", () => {
+  test("a link works once and opens a session", async () => {
+    const token = (await auth.createLoginToken(db, "ana@example.com", "1.1.1.1"))!;
+    expect(await auth.peekLoginToken(db, token)).toBe("ana@example.com");
+    const results = await Promise.all([auth.redeemLoginToken(db, token), auth.redeemLoginToken(db, token)]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await auth.peekLoginToken(db, token)).toBeNull();
+    expect((await auth.findSessionUser(db, results.find(Boolean)!))?.email).toBe("ana@example.com");
+  });
+  test("an expired or made-up link does nothing", async () => {
+    const token = (await auth.createLoginToken(db, "ana@example.com", "1.1.1.1"))!;
+    await db.update(t.loginTokens).set({ expiresAt: new Date(Date.now() - 1000) });
+    expect(await auth.redeemLoginToken(db, token)).toBeNull();
+    expect(await auth.redeemLoginToken(db, "invented")).toBeNull();
+    expect(await db.select().from(t.users)).toHaveLength(0);
+  });
+  test("logging in twice keeps one account", async () => {
+    const first = await signIn("ana@example.com");
+    const second = await signIn("ana@example.com");
+    expect(second.user.id).toBe(first.user.id);
+  });
+  test("tokens are never stored as they are", async () => {
+    const token = (await auth.createLoginToken(db, "ana@example.com", "1.1.1.1"))!;
+    const [row] = await db.select().from(t.loginTokens);
+    expect(row.tokenHash).toBe(sha256(token));
+    expect(JSON.stringify(row)).not.toContain(token);
+  });
+  test("stops after five links for the same address", async () => {
+    for (let i = 0; i < 5; i++) expect(await auth.createLoginToken(db, "ana@example.com", `1.1.1.${i}`)).not.toBeNull();
+    expect(await auth.createLoginToken(db, "ana@example.com", "9.9.9.9")).toBeNull();
+    expect(await auth.createLoginToken(db, "otra@example.com", "9.9.9.9")).not.toBeNull();
+  });
+  test("logout and expiry close the session", async () => {
+    const { session } = await signIn("ana@example.com");
+    await auth.endSession(db, session);
+    expect(await auth.findSessionUser(db, session)).toBeNull();
+    const again = await signIn("ana@example.com");
+    await db.update(t.sessions).set({ expiresAt: new Date(Date.now() - 1000) });
+    expect(await auth.findSessionUser(db, again.session)).toBeNull();
+  });
+});
+
+describe("documents", () => {
+  const upload = async (userId: string, bytes?: Buffer) =>
+    docs.createFromFile(db, userId, { bytes: bytes ?? (await invoicePdf(qrText())), name: "marzo.pdf", category: "rent" }, key);
+
+  test("an uploaded invoice is read, and stored encrypted", async () => {
+    const { user } = await signIn("ana@example.com");
+    const pdf = await invoicePdf(qrText());
+    const result = await upload(user.id, pdf);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.read).toBe(true);
+    const [doc] = await docs.listDocuments(db, user.id);
+    expect(doc).toMatchObject({ status: "ready", source: "qr", amount: 900000, periodMonth: 3 });
+    const [stored] = await db.select().from(t.documentFiles);
+    expect(stored.content.includes("%PDF")).toBe(false);
+    expect((await docs.getFile(db, user.id, result.id, key))!.bytes.equals(pdf)).toBe(true);
+  });
+  test("nobody can see, change or delete someone else's documents", async () => {
+    const ana = (await signIn("ana@example.com")).user;
+    const beto = (await signIn("beto@example.com")).user;
+    const result = await upload(ana.id);
+    if ("error" in result) throw new Error(result.error);
+    const [before] = await docs.listDocuments(db, ana.id);
+    expect(await docs.listDocuments(db, beto.id)).toEqual([]);
+    expect(await docs.getDocument(db, beto.id, result.id)).toBeNull();
+    expect(await docs.getFile(db, beto.id, result.id, key)).toBeNull();
+    expect(await docs.saveDocument(db, beto.id, result.id, { ...before, amount: 1 })).toBeNull();
+    await docs.deleteDocument(db, beto.id, result.id);
+    expect(await docs.listDocuments(db, ana.id)).toEqual([before]);
+  });
+  test("the same invoice twice counts once", async () => {
+    const { user } = await signIn("ana@example.com");
+    await upload(user.id);
+    await upload(user.id);
+    expect((await docs.listDocuments(db, user.id)).map((d) => d.status)).toEqual(["ready", "excluded"]);
+  });
+  test("remembers that the person corrected what the QR said", async () => {
+    const { user } = await signIn("ana@example.com");
+    await upload(user.id);
+    const [doc] = await docs.listDocuments(db, user.id);
+    expect((await docs.saveDocument(db, user.id, doc.id, { ...doc, periodMonth: 4 }))!.source).toBe("qr");
+    expect((await docs.saveDocument(db, user.id, doc.id, { ...doc, amount: 850000 }))!.source).toBe("qr-edited");
+  });
+  test("rejects other files and big ones", async () => {
+    const { user } = await signIn("ana@example.com");
+    expect(await upload(user.id, Buffer.from("<html>"))).toEqual({ error: "bad-type" });
+    expect(await upload(user.id, Buffer.alloc(docs.MAX_FILE_BYTES + 1))).toEqual({ error: "too-big" });
+  });
+  test("deleting the account removes everything", async () => {
+    const ana = await signIn("ana@example.com");
+    const beto = await signIn("beto@example.com");
+    await upload(ana.user.id);
+    await upload(beto.user.id);
+    await auth.deleteAccount(db, ana.user);
+    expect(await auth.findSessionUser(db, ana.session)).toBeNull();
+    expect(await db.select().from(t.documents).where(eq(t.documents.userId, ana.user.id))).toHaveLength(0);
+    expect(await db.select().from(t.documentFiles)).toHaveLength(1);
+    expect(await db.select().from(t.loginTokens).where(eq(t.loginTokens.email, "ana@example.com"))).toHaveLength(0);
+  });
+});
