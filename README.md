@@ -1,6 +1,6 @@
 # siradig
 
-Inner app of the SiRADIG deductions assistant: login, invoice upload and reading, review and tax estimate. The landing lives in [siradig-landing](https://github.com/LumarSoft/siradig-landing).
+Inner app of the SiRADIG deductions assistant: login, invoice upload and reading, review and tax estimate. Not affiliated with ARCA. The landing lives in [siradig-landing](https://github.com/LumarSoft/siradig-landing).
 
 "siradig" is an internal working name. SiRADIG is the name of an ARCA form, so it must not become the public brand without legal advice.
 
@@ -41,7 +41,18 @@ Rules to keep:
 
 ## Deploy
 
-Set the variables in `.env.example`. On Vercel the build applies the pending migrations by itself; elsewhere:
+No `.env` file is kept in the repository. These variables live in the hosting settings, and none is needed for local development:
+
+| Variable | What it is |
+|---|---|
+| `APP_URL` | Public address of the app. Login links are built from it |
+| `DATABASE_URL` | Postgres connection string |
+| `FILE_ENCRYPTION_KEY` | 32 bytes in base64 (`openssl rand -base64 32`). Losing it makes every stored file unreadable |
+| `RESEND_API_KEY`, `MAIL_FROM` | Sends the login links, from an address of a domain verified in Resend |
+| `ALLOWED_EMAILS` | Who can log in: `ana@example.com,@example.com`. Empty means nobody, `*` means everyone |
+| `LANDING_ORIGIN` | Address of the landing, the only other site allowed to post to the waitlist |
+
+On Vercel the build applies the pending migrations by itself; elsewhere:
 
 ```bash
 npm run db:migrate
