@@ -35,7 +35,7 @@ npm test
 | Loading into SiRADIG: each value in the order the form asks for it, with a copy button, and what is already loaded | `src/lib/guide.ts`, `/cargar` |
 | Totals to compare before sending the form | `/cargar/control` |
 | Backup: a zip with the invoices and a summary | `src/server/backup.ts`, `/api/respaldo` |
-| Waitlist for the landing | `/api/lista-de-espera` |
+| Waitlist for the landing: join and leave | `/api/lista-de-espera` |
 
 Rules to keep:
 
@@ -57,7 +57,7 @@ No `.env` file is kept in the repository. These variables live in the hosting se
 | `RESEND_API_KEY`, `MAIL_FROM` | Sends the login links, from an address of a domain verified in Resend |
 | `MAIL_DAILY_LIMIT` | Emails per day for the whole app, 30 by default. The provider account may be shared |
 | `ALLOWED_EMAILS` | Who can log in: `ana@example.com,@example.com`. Empty means nobody, `*` means everyone |
-| `LANDING_ORIGIN` | Address of the landing, the only other site allowed to post to the waitlist |
+| `LANDING_ORIGIN` | Address of the landing, the only other site allowed to use the waitlist |
 
 On Vercel the build applies the pending migrations by itself; elsewhere:
 

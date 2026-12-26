@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
 import { eq } from "drizzle-orm";
-import { beforeAll, beforeEach, describe, expect, inject, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, inject, test, vi } from "vitest";
+import { DELETE, OPTIONS, POST } from "@/app/api/lista-de-espera/route";
 import { hasAccess, hasMailLeft, isInviteOpen, wasInvited } from "@/server/access";
 import * as auth from "@/server/auth";
 import { createBackup } from "@/server/backup";
@@ -12,10 +13,12 @@ import * as t from "@/server/schema";
 import { runInvite } from "../scripts/invite.mjs";
 import { invoicePdf, qrText } from "./helpers";
 
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "1.1.1.1" }), cookies: async () => null }));
+
 let db: Db;
 const key = randomBytes(32);
 beforeAll(() => { db = connect(inject("databaseUrl")); });
-beforeEach(async () => { for (const table of [t.users, t.loginTokens, t.rateLimits, t.invites]) await db.delete(table); });
+beforeEach(async () => { for (const table of [t.users, t.loginTokens, t.rateLimits, t.invites, t.waitlist]) await db.delete(table); });
 
 async function signIn(email: string) {
   const token = await auth.createLoginToken(db, email, "1.1.1.1");
@@ -210,5 +213,62 @@ describe("documents", () => {
     expect(await db.select().from(t.documents).where(eq(t.documents.userId, ana.user.id))).toHaveLength(0);
     expect(await db.select().from(t.documentFiles)).toHaveLength(1);
     expect(await db.select().from(t.loginTokens).where(eq(t.loginTokens.email, "ana@example.com"))).toHaveLength(0);
+  });
+});
+
+describe("waitlist", () => {
+  const LANDING = "https://landing.example.com";
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", inject("databaseUrl"));
+    vi.stubEnv("LANDING_ORIGIN", LANDING);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  const request = (method: string, body?: unknown, origin = LANDING) =>
+    new Request("https://app.example.com/api/lista-de-espera", {
+      method,
+      headers: { origin, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const listed = async () => (await db.select().from(t.waitlist)).map((row) => row.email).sort();
+  test("leaving removes only that address, however it is typed", async () => {
+    for (const email of ["ana@example.com", "beto@example.com"]) expect((await POST(request("POST", { email }))).status).toBe(201);
+    expect((await DELETE(request("DELETE", { email: "  Ana@Example.com " }))).status).toBe(200);
+    expect(await listed()).toEqual(["beto@example.com"]);
+  });
+  test("the answer does not reveal who is on the list", async () => {
+    await POST(request("POST", { email: "ana@example.com" }));
+    const answers = [];
+    for (const email of ["ana@example.com", "nadie@example.com"]) {
+      const response = await DELETE(request("DELETE", { email }));
+      answers.push([response.status, await response.json()]);
+    }
+    expect(answers[0]).toEqual(answers[1]);
+  });
+  test("someone who left can join again", async () => {
+    await POST(request("POST", { email: "ana@example.com" }));
+    await DELETE(request("DELETE", { email: "ana@example.com" }));
+    await POST(request("POST", { email: "ana@example.com" }));
+    expect(await listed()).toEqual(["ana@example.com"]);
+  });
+  test("a request without a valid address removes nothing", async () => {
+    await POST(request("POST", { email: "ana@example.com" }));
+    for (const body of [undefined, {}, { email: "" }, { email: "ana@" }, { email: "%" }, { email: ["ana@example.com"] }])
+      expect((await DELETE(request("DELETE", body))).status).toBe(400);
+    expect(await listed()).toEqual(["ana@example.com"]);
+  });
+  test("many sign-ups do not block leaving, and leaving has its own limit", async () => {
+    await POST(request("POST", { email: "ana@example.com" }));
+    for (let i = 0; i < 9; i++) await POST(request("POST", { email: `p${i}@example.com` }));
+    expect((await POST(request("POST", { email: "tarde@example.com" }))).status).toBe(429);
+    for (let i = 0; i < 10; i++) expect((await DELETE(request("DELETE", { email: `p${i}@example.com` }))).status).toBe(200);
+    expect((await DELETE(request("DELETE", { email: "ana@example.com" }))).status).toBe(429);
+    expect(await listed()).toEqual(["ana@example.com"]);
+  });
+  test("only the landing gets permission to call from another site", async () => {
+    const allowed = OPTIONS(request("OPTIONS"));
+    expect(allowed.headers.get("Access-Control-Allow-Origin")).toBe(LANDING);
+    expect(allowed.headers.get("Access-Control-Allow-Methods")).toContain("DELETE");
+    expect(OPTIONS(request("OPTIONS", undefined, "https://otro.example.com")).headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 });
